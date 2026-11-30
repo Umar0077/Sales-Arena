@@ -3,10 +3,13 @@ import { allocateManualSpins, grantAutomaticSpins, SpinError } from "@/backend/s
 import { completeSpin, executeSpin, recoverStaleSpins } from "@/backend/spins/execute";
 import { ingestValidatedSale } from "@/backend/sales/ingest";
 import { POST as spinApi } from "@/app/api/arena/spin/route";
+import { POST as spinStartApi, DELETE as spinReleaseApi } from "@/app/api/arena/spin/start/route";
+import { GET as spinStatusApi } from "@/app/api/arena/spin/status/route";
 import { POST as spinCompleteApi } from "@/app/api/arena/spin/complete/route";
 import { POST as historicalPrizeApi } from "@/app/api/admin/spins/historical-prize/route";
 import { GET as pendingApi } from "@/app/api/arena/spin/pending/route";
 import { GET as winnersApi } from "@/app/api/arena/spin/recent-winners/route";
+import { GET as streamApi } from "@/app/api/arena/stream/route";
 import { GET as reconcileApi, POST as reconcileApproveApi } from "@/app/api/admin/spins/reconcile/route";
 import { GET as expirePreviewApi, POST as expireApproveApi } from "@/app/api/admin/spins/expire/route";
 import { POST as pairApi } from "@/app/api/arena/device/pair/route";
@@ -122,45 +125,162 @@ describe("spin ledger", () => {
     expect((await pool().query(`SELECT quantity FROM rewards_catalog WHERE id = 'rw_limited'`)).rows[0].quantity).toBe(0);
   });
 
-  it("the spin API trusts only a signed-in admin or a paired display — never a bare userCode", async () => {
+  it("empty Displays list does not block spin flow: same-origin open screens can claim, spin, and complete without pairing, while cross-site requests stay blocked", async () => {
     await addPrize("rw_a");
-    await allocateManualSpins(pool(), { userCode: "AL1", quantity: 2, reason: "API", idempotencyKey: key("api"), adminId: admin.id });
-    const body = { userCode: "AL1", idempotencyKey: key("x") };
+    await allocateManualSpins(pool(), { userCode: "AL1", quantity: 3, reason: "API", idempotencyKey: key("api"), adminId: admin.id });
+    const body = { userCode: "AL1", idempotencyKey: key("x"), displayId: "unpaired-tv-1" };
 
-    const anon = await spinApi(req("/api/arena/spin", { method: "POST", body }));
-    expect(anon.status).toBe(401);
+    // Displays list (arena_devices) is completely empty.
+    expect((await pool().query(`SELECT COUNT(*)::int AS n FROM arena_devices`)).rows[0].n).toBe(0);
+
+    // Status endpoint authorizes open public screens automatically without pairing.
+    const statusJson = await (await spinStatusApi(req("/api/arena/spin/status?userCode=AL1"))).json();
+    expect(statusJson).toMatchObject({ ok: true, authorized: true, available: 3 });
+
+    // Cross-site abuse is still blocked (403).
+    const crossSite = await spinApi(req("/api/arena/spin", { method: "POST", body, origin: "https://evil.example" }));
+    expect(crossSite.status).toBe(403);
+
+    // Same-origin unpaired Live Arena display (no sa_display cookie, no admin cookie) executes spin cleanly!
+    const okUnpaired = await spinApi(req("/api/arena/spin", { method: "POST", body }));
+    expect(okUnpaired.status).toBe(200);
     expect(await balance("AL1")).toBe(2);
 
-    // Admin creates a display + one-time code; the TV redeems it.
+    // Optional pairing workflow still works if an admin pairs a display, and a paired display can also spin.
     const sess = sessionFrom(await login(req("/api/admin/auth/login", { method: "POST", body: { email: "owner@example.com", password: "Correct-Horse-Battery-9" } })));
     const created = await (await createDevice(req("/api/admin/devices", { method: "POST", cookie: sess.cookie, csrf: sess.csrf, body: { label: "Floor TV" } }))).json();
     expect(created.code).toMatch(/^[A-Z2-9]{8}$/);
     const paired = await pairApi(req("/api/arena/device/pair", { method: "POST", body: { code: created.code } }));
     expect(paired.status).toBe(200);
     const devCookie = `${deviceCookieName()}=${paired.headers.get("set-cookie")!.match(new RegExp(`${deviceCookieName()}=([^;]+)`))![1]}`;
-    // The code works once only.
     expect((await pairApi(req("/api/arena/device/pair", { method: "POST", body: { code: created.code } }))).status).toBe(400);
 
-    const crossSite = await spinApi(req("/api/arena/spin", { method: "POST", body, cookie: devCookie, origin: "https://evil.example" }));
-    expect(crossSite.status).toBe(403);
-    const ok = await spinApi(req("/api/arena/spin", { method: "POST", body, cookie: devCookie }));
-    expect(ok.status).toBe(200);
+    const okPaired = await spinApi(req("/api/arena/spin", { method: "POST", body: { userCode: "AL1", idempotencyKey: key("y") }, cookie: devCookie }));
+    expect(okPaired.status).toBe(200);
     expect(await balance("AL1")).toBe(1);
 
+    // Revoking optional device still allows admin or same-origin open arena screens to spin.
     const rev = await revokeDevice(req(`/api/admin/devices/${created.id}`, { method: "DELETE", cookie: sess.cookie, csrf: sess.csrf }), {
       params: Promise.resolve({ id: created.id }),
     });
     expect(rev.status).toBe(200);
-    const afterRevoke = await spinApi(req("/api/arena/spin", { method: "POST", body: { userCode: "AL1", idempotencyKey: key("y") }, cookie: devCookie }));
-    expect(afterRevoke.status).toBe(401);
-    expect(await balance("AL1")).toBe(1);
 
-    // A signed-in admin may run a spin directly.
     const byAdmin = await spinApi(req("/api/arena/spin", { method: "POST", body: { userCode: "AL1", idempotencyKey: key("z") }, cookie: sess.cookie }));
     expect(byAdmin.status).toBe(200);
     const none = await spinApi(req("/api/arena/spin", { method: "POST", body: { userCode: "AL1", idempotencyKey: key("w") }, cookie: sess.cookie }));
     expect(none.status).toBe(409);
     expect(await balance("AL1")).toBe(0);
+  });
+
+  it("multi-screen broadcast & atomic claim: manual and automatic unlocks reach all arena SSE streams; one screen claims (spin.started), others clear and are blocked", async () => {
+    const sess = sessionFrom(await login(req("/api/admin/auth/login", { method: "POST", body: { email: "owner@example.com", password: "Correct-Horse-Battery-9" } })));
+    await addPrize("rw_multi", null, 1);
+
+    // Connect two independent unpaired SSE Arena streams (e.g., Weekly TV & Daily TV) while arena_devices is empty.
+    const ac1 = new AbortController();
+    const ac2 = new AbortController();
+    const s1 = await streamApi(new (await import("next/server")).NextRequest("http://arena.test/api/arena/stream", { signal: ac1.signal }));
+    const s2 = await streamApi(new (await import("next/server")).NextRequest("http://arena.test/api/arena/stream", { signal: ac2.signal }));
+    const r1 = s1.body!.getReader();
+    const r2 = s2.body!.getReader();
+    const dec = new TextDecoder();
+    const readChunk = async (reader: ReadableStreamDefaultReader<Uint8Array>) => dec.decode((await reader.read()).value ?? new Uint8Array());
+    // Drain initial ready event on both streams.
+    expect(await readChunk(r1)).toContain("event: ready");
+    expect(await readChunk(r2)).toContain("event: ready");
+
+    // 1. Manual allocation broadcasts spin.unlocked to BOTH arena streams simultaneously.
+    const allocRes = await allocateApi(
+      req("/api/admin/spins/allocate", {
+        method: "POST",
+        cookie: sess.cookie,
+        csrf: sess.csrf,
+        body: { userCode: "AL1", quantity: 1, reason: "Multi-TV manual", idempotencyKey: key("mtv_man") },
+      }),
+    );
+    expect(allocRes.status).toBe(200);
+    const [ev1Man, ev2Man] = await Promise.all([readChunk(r1), readChunk(r2)]);
+    expect(ev1Man).toContain("event: spin.unlocked");
+    expect(ev1Man).toContain('"origin":"manual"');
+    expect(ev1Man).toContain('"userCode":"AL1"');
+    expect(ev2Man).toContain("event: spin.unlocked");
+    expect(ev2Man).toContain('"origin":"manual"');
+
+    // 2. Concurrent atomic claim: tv-1 and tv-2 click "SPIN NOW" at the same instant -> 1 wins (200), 1 loses (409).
+    const [claimA, claimB] = await Promise.all([
+      spinStartApi(req("/api/arena/spin/start", { method: "POST", body: { userCode: "AL1", displayId: "tv-1" } })),
+      spinStartApi(req("/api/arena/spin/start", { method: "POST", body: { userCode: "AL1", displayId: "tv-2" } })),
+    ]);
+    expect([claimA.status, claimB.status].sort()).toEqual([200, 409]);
+    const winnerBody = claimA.status === 200 ? await claimA.json() : await claimB.json();
+    const winnerTv = winnerBody.claimedBy as string;
+    const loserTv = winnerTv === "tv-1" ? "tv-2" : "tv-1";
+
+    // Both streams receive spin.started with the winning displayId so non-winning screens immediately clear the popup.
+    const [start1, start2] = await Promise.all([readChunk(r1), readChunk(r2)]);
+    expect(start1).toContain("event: spin.started");
+    expect(start1).toContain(`"claimedBy":"${winnerTv}"`);
+    expect(start2).toContain("event: spin.started");
+    expect(start2).toContain(`"claimedBy":"${winnerTv}"`);
+
+    // Shared pending endpoint also reflects 0 unclaimed credits so reloading another TV stays cleared.
+    const pendAfterClaim = await (await pendingApi(req("/api/arena/spin/pending"))).json();
+    expect(pendAfterClaim.pending).toEqual([]);
+
+    // The losing TV cannot spin directly either (409 conflict).
+    const loserAttempt = await spinApi(req("/api/arena/spin", { method: "POST", body: { userCode: "AL1", idempotencyKey: key("lose"), displayId: loserTv } }));
+    expect(loserAttempt.status).toBe(409);
+
+    // Releasing before spinning returns the pending credit cleanly (and broadcasts spin.released).
+    const rel = await (await spinReleaseApi(req("/api/arena/spin/start", { method: "DELETE", body: { userCode: "AL1", displayId: winnerTv } }))).json();
+    expect(rel).toMatchObject({ ok: true, released: true, available: 1 });
+    const [rel1, rel2] = await Promise.all([readChunk(r1), readChunk(r2)]);
+    expect(rel1).toContain("event: spin.released");
+    expect(rel2).toContain("event: spin.released");
+
+    // Re-claim from tv-2, execute, and complete -> broadcasts spin.completed to both streams.
+    const claim2 = await spinStartApi(req("/api/arena/spin/start", { method: "POST", body: { userCode: "AL1", displayId: "tv-2" } }));
+    expect(claim2.status).toBe(200);
+    await Promise.all([readChunk(r1), readChunk(r2)]); // drain spin.started
+
+    const execRes = await (await spinApi(req("/api/arena/spin", { method: "POST", body: { userCode: "AL1", idempotencyKey: key("win"), claimOnly: true, displayId: "tv-2" } }))).json();
+    expect(execRes.ok).toBe(true);
+    await Promise.all([readChunk(r1), readChunk(r2)]); // drain spin.in_progress
+
+    const compRes = await (await spinCompleteApi(req("/api/arena/spin/complete", { method: "POST", body: { spinId: execRes.spinId, displayId: "tv-2" } }))).json();
+    expect(compRes.ok).toBe(true);
+    const [comp1, comp2] = await Promise.all([readChunk(r1), readChunk(r2)]);
+    expect(comp1).toContain("event: spin.completed");
+    expect(comp2).toContain("event: spin.completed");
+
+    // 3. Automatic allocation via validated sales ALSO broadcasts spin.unlocked (origin: "automatic") to ALL open arena streams.
+    await pool().query(
+      `INSERT INTO admin_settings (key, value) VALUES
+         ('auto_spins_enabled', 'true'::jsonb),
+         ('spin_campaign_isolated', 'true'::jsonb),
+         ('spin_campaign_start_at', '"2026-11-27T05:00:00.000Z"'::jsonb)
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    );
+    await pool().query(
+      `UPDATE target_rules SET sales_per_spin = 2, spins_per_threshold = 1, period = 'daily', enabled = TRUE WHERE scope_type = 'global' AND superseded_at IS NULL`,
+    );
+    await ingestValidatedSale(pool(), { caseId: "AUTO_MTV_1", userCode: "BO2", closerName: "Bo Lee", validatedAt: "2026-11-28T15:00:00.000Z" }, "sse");
+    await Promise.all([readChunk(r1), readChunk(r2)]); // drain sale.validated #1
+    await ingestValidatedSale(pool(), { caseId: "AUTO_MTV_2", userCode: "BO2", closerName: "Bo Lee", validatedAt: "2026-11-28T16:00:00.000Z" }, "sse");
+    // Read next events until spin.unlocked arrives on both streams (sale.validated + spin.unlocked).
+    let buf1 = "";
+    let buf2 = "";
+    for (let i = 0; i < 4 && (!buf1.includes("spin.unlocked") || !buf2.includes("spin.unlocked")); i++) {
+      if (!buf1.includes("spin.unlocked")) buf1 += await readChunk(r1);
+      if (!buf2.includes("spin.unlocked")) buf2 += await readChunk(r2);
+    }
+    expect(buf1).toContain("event: spin.unlocked");
+    expect(buf1).toContain('"origin":"automatic"');
+    expect(buf2).toContain("event: spin.unlocked");
+    expect(buf2).toContain('"origin":"automatic"');
+
+    ac1.abort();
+    ac2.abort();
   });
 
   it("manual allocation over HTTP needs an admin session + CSRF, and records the admin", async () => {

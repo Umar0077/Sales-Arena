@@ -2,6 +2,8 @@ export type ArenaBroadcastEventType =
   | "sale.validated"
   | "bonus.awarded"
   | "spin.unlocked"
+  | "spin.started"
+  | "spin.released"
   | "spin.in_progress"
   | "spin.completed"
   | "rewards.catalog.updated"

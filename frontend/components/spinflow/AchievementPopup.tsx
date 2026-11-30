@@ -84,7 +84,7 @@ export function AchievementPopup({ agent, team, periodSales, available, reason, 
           transition={{ duration: 1.6, repeat: Infinity, repeatDelay: 1.2 }}
         >
           <AgentEmoji
-            agentId={agent.id}
+            agentId={agent.userCode || agent.id}
             name={agent.name}
             className="h-28 w-28 object-contain drop-shadow-[0_10px_22px_rgba(0,0,0,0.7)] sm:h-36 sm:w-36"
             fallback={<Trophy className="h-14 w-14 text-gold drop-shadow-[0_0_16px_rgba(255,200,87,0.85)]" />}

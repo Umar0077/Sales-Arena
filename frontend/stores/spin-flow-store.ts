@@ -96,10 +96,19 @@ export const useSpinFlowStore = create<SpinFlowState>()((set, get) => ({
   finish: () => set({ active: null, stage: "idle" }),
   dismissAgent: (userCode) =>
     set((s) => {
-      const code = userCode.toUpperCase();
-      const queue = s.queue.filter((q) => q.userCode?.toUpperCase() !== code);
+      const code = userCode.trim().toUpperCase();
+      const normCode = `AGT_${code.replace(/[^A-Z0-9]/g, "_")}`;
+      const matches = (entry: SpinUnlock | null) =>
+        Boolean(
+          entry &&
+            !entry.demo &&
+            (entry.userCode?.toUpperCase() === code ||
+              entry.agentId.toUpperCase() === `AGT_${code}` ||
+              entry.agentId.toUpperCase() === normCode),
+        );
+      const queue = s.queue.filter((q) => !matches(q));
       // Only close if the TV is still on the achievement prompt (never yank an actively spinning wheel).
-      const activeIsPrompt = s.stage === "achievement" && s.active?.userCode?.toUpperCase() === code;
+      const activeIsPrompt = s.stage === "achievement" && matches(s.active);
       return activeIsPrompt ? { queue, active: null, stage: "idle" } : { queue };
     }),
   clear: () => set({ queue: [], active: null, stage: "idle" }),

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getDbPool } from "@/database/client";
-import { resolveSpinActor, spinRequestAllowed } from "@/backend/auth/arena-device";
+import { resolvePublicSpinCaller, spinRequestAllowed } from "@/backend/auth/arena-device";
 import { executeSpin } from "@/backend/spins/execute";
 import { SpinError } from "@/backend/spins/ledger";
 import { writeAudit, requestIp } from "@/backend/auth/guard";
@@ -18,30 +18,15 @@ const STATUS: Record<SpinError["code"], number> = {
 };
 
 /**
- * Executes one spin for an agent.
- * Authorised callers only: a signed-in admin or a paired Live Arena display, from this
- * site. The userCode alone is never trusted. The server picks the prize; the wheel
- * animates to the returned `segmentIndex`.
+ * Executes one spin for an agent from any connected same-origin Sales Arena display
+ * (display pairing is optional). The server picks the prize; the wheel animates to `segmentIndex`.
  */
 export async function POST(req: NextRequest) {
   if (!spinRequestAllowed(req)) return NextResponse.json({ ok: false, reason: "Cross-site request blocked." }, { status: 403 });
   const pool = getDbPool();
   if (!pool) return NextResponse.json({ ok: false, reason: "Spins are unavailable: the database is not configured." }, { status: 503 });
 
-  let actor;
-  try {
-    actor = await resolveSpinActor(req);
-  } catch {
-    return NextResponse.json({ ok: false, reason: "Database unavailable. The spin was not recorded." }, { status: 503 });
-  }
-  if (!actor) {
-    return NextResponse.json(
-      { ok: false, code: "display_not_authorized", reason: "This display is not authorised to run spins. Pair it in Admin → Spin Management → Displays." },
-      { status: 401 },
-    );
-  }
-
-  let body: { userCode?: unknown; idempotencyKey?: unknown; claimOnly?: unknown };
+  let body: { userCode?: unknown; idempotencyKey?: unknown; claimOnly?: unknown; displayId?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -50,10 +35,13 @@ export async function POST(req: NextRequest) {
   const userCode = typeof body.userCode === "string" ? body.userCode.trim().toUpperCase() : "";
   const key = typeof body.idempotencyKey === "string" ? body.idempotencyKey : "";
   const claimOnly = body.claimOnly === true;
+  const displayId = typeof body.displayId === "string" ? body.displayId.trim() : "";
   if (!/^[A-Z0-9:_.-]{1,64}$/.test(userCode)) return NextResponse.json({ ok: false, reason: "Invalid agent code." }, { status: 400 });
 
+  const actor = await resolvePublicSpinCaller(req, displayId);
+
   try {
-    const result = await executeSpin(pool, { userCode, idempotencyKey: key, actor: `${actor.kind}:${actor.id}`, claimOnly });
+    const result = await executeSpin(pool, { userCode, idempotencyKey: key, actor: `${actor.kind}:${actor.id}`, claimOnly, displayId });
     if (!result.replayed) {
       await writeAudit(pool, {
         adminId: actor.kind === "admin" ? actor.id : null,

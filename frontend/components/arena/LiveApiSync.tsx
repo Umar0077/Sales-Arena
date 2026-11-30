@@ -33,6 +33,7 @@ const CONFIG_EVENTS = [
 ] as const;
 import { arenaBus } from "@/frontend/events/bus";
 import { noteReceived } from "@/frontend/live/latency";
+import { displayId } from "@/frontend/live/display-id";
 import { openResilientStream } from "@/frontend/live/resilient-stream";
 import { getPeriodDateRange } from "@/shared/time/business";
 import { parseSaleTeam } from "@/shared/teams/celebration";
@@ -725,6 +726,26 @@ export function LiveApiSync() {
             } catch (err) {
               console.error("[LiveApiSync] Failed to process spin unlock event", err);
             }
+          });
+
+          eventSource.addEventListener("spin.started", (e) => {
+            try {
+              const payload = JSON.parse((e as MessageEvent).data);
+              const code = String(payload?.userCode ?? "").toUpperCase();
+              const claimedBy = String(payload?.claimedBy ?? "");
+              const mine = claimedBy && claimedBy === displayId();
+              if (code && !mine) {
+                useSpinFlowStore.getState().dismissAgent(code);
+                useSpinBoardStore.getState().markStarted(code);
+              }
+            } catch {
+              /* malformed payload ignored */
+            }
+            void useSpinBoardStore.getState().refreshPending();
+          });
+
+          eventSource.addEventListener("spin.released", () => {
+            void useSpinBoardStore.getState().refreshPending();
           });
 
           eventSource.addEventListener("spin.in_progress", (e) => {

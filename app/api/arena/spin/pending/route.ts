@@ -1,14 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getDbPool } from "@/database/client";
-import { recoverStaleSpins } from "@/backend/spins/execute";
+import { ensureSpinClaimColumns, recoverStaleSpins } from "@/backend/spins/execute";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Returns every agent with at least one pending (unconsumed) spin credit.
- * Used by the Live Arena on mount and after a spin.unlocked SSE event to restore
- * persistent spin notifications that survive a browser refresh.
- * No auth required: the Live Arena is a public broadcast display.
+ * Returns every agent with at least one unclaimed pending (unconsumed) spin credit.
+ * Used by the Live Arena on mount, after spin.unlocked / spin.started / spin.completed
+ * events, and on reconnect/reload so all screens stay synchronized.
+ * No pairing or auth required: every open Live Arena screen is eligible.
  */
 export async function GET(_req: NextRequest) {
   const pool = getDbPool();
@@ -16,6 +16,7 @@ export async function GET(_req: NextRequest) {
     return NextResponse.json({ ok: false, error: "Database not configured." }, { status: 503 });
 
   try {
+    await ensureSpinClaimColumns(pool);
     await recoverStaleSpins(pool, 90).catch(() => []);
     const [{ rows: pending }, { rows: inProgress }] = await Promise.all([
       pool.query<{
@@ -27,10 +28,16 @@ export async function GET(_req: NextRequest) {
         `SELECT c.user_code,
                 COALESCE(a.id, c.agent_id, 'agt_' || c.user_code) AS agent_id,
                 COALESCE(a.name, c.user_code) AS name,
-                c.available::int AS available
+                GREATEST(
+                  0,
+                  c.available - CASE WHEN c.claimed_by IS NOT NULL AND c.claimed_at > NOW() - INTERVAL '90 seconds' THEN 1 ELSE 0 END
+                )::int AS available
            FROM spin_credits c
            LEFT JOIN agents a ON a.user_code = c.user_code
-          WHERE c.available > 0
+          WHERE GREATEST(
+                  0,
+                  c.available - CASE WHEN c.claimed_by IS NOT NULL AND c.claimed_at > NOW() - INTERVAL '90 seconds' THEN 1 ELSE 0 END
+                ) > 0
           ORDER BY c.updated_at DESC`,
       ),
       pool.query<{

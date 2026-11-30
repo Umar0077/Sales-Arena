@@ -1,6 +1,8 @@
 "use client";
 
 import { create } from "zustand";
+import { useArenaStore } from "./arena-store";
+import { useSpinFlowStore } from "./spin-flow-store";
 
 export interface PendingSpinAgent {
   user_code: string;
@@ -36,6 +38,7 @@ interface SpinBoardState {
   lastPendingSyncAt: string | null;
   lastPendingError: string | null;
   pendingSyncCount: number;
+  markStarted: (userCode: string) => void;
   refreshPending: () => Promise<void>;
   refreshWinners: () => Promise<void>;
 }
@@ -54,19 +57,38 @@ export const useSpinBoardStore = create<SpinBoardState>()((set) => ({
   lastPendingSyncAt: null,
   lastPendingError: null,
   pendingSyncCount: 0,
+  markStarted: (userCode) =>
+    set((s) => {
+      const code = userCode.trim().toUpperCase();
+      const pending = s.pending
+        .map((p) => (p.user_code.toUpperCase() === code ? { ...p, available: Math.max(0, p.available - 1) } : p))
+        .filter((p) => p.available > 0);
+      return { pending };
+    }),
   refreshPending: async () => {
     try {
       const res = await fetch("/api/arena/spin/pending", { cache: "no-store", credentials: "same-origin" });
       const j = await res.json().catch(() => null);
       if (res.ok && j?.ok && Array.isArray(j.pending)) {
+        const nextPending = j.pending as PendingSpinAgent[];
         set((s) => ({
-          pending: j.pending as PendingSpinAgent[],
+          pending: nextPending,
           inProgress: Array.isArray(j.inProgress) ? (j.inProgress as InProgressSpin[]) : [],
           pendingLoaded: true,
           lastPendingSyncAt: new Date().toISOString(),
           lastPendingError: null,
           pendingSyncCount: s.pendingSyncCount + 1,
         }));
+        // Reconcile any stale achievement prompt if another screen claimed/consumed it (production mode only).
+        if (useArenaStore.getState().dataSourceMode === "production") {
+          const flow = useSpinFlowStore.getState();
+          if (flow.stage === "achievement" && flow.active && !flow.active.demo && flow.active.userCode) {
+            const code = flow.active.userCode.toUpperCase();
+            if (!nextPending.some((p) => p.user_code.toUpperCase() === code && p.available > 0)) {
+              flow.dismissAgent(code);
+            }
+          }
+        }
       } else {
         set({ lastPendingError: j?.error ?? `HTTP ${res.status}` });
       }

@@ -25,6 +25,7 @@ export const MIGRATIONS = [
   { version: "010_teams_arena", file: "010_teams_arena.sql" },
   { version: "011_agent_emojis", file: "011_agent_emojis.sql" },
   { version: "012_spin_campaign_and_expire", file: "012_spin_campaign_and_expire.sql" },
+  { version: "013_spin_claim_lock", file: "013_spin_claim_lock.sql" },
 ];
 
 // Arbitrary constant: "sales_arena_migrate".

@@ -50,7 +50,10 @@ export function DevicesTab() {
   return (
     <div className="space-y-6">
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
-      <Section title="Pair a Live Arena display" description="Spins can only be run from a paired display (or by a signed-in admin). Pair each office TV once.">
+      <Section
+        title="Pair a Live Arena display (Optional)"
+        description="Display pairing is optional — every open Sales Arena screen can receive and run spins automatically without pairing. Pair an office TV only if you want targeted Admin sound tests or Arena Cub device actions."
+      >
         <Field label="Display name">
           <div className="flex gap-2">
             <input value={label} maxLength={64} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Floor TV 1" className={`${inputClass} max-w-xs`} />

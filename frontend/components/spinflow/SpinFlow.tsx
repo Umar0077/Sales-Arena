@@ -1,13 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Agent } from "@/shared/types";
 import { useArenaModeStore } from "@/frontend/stores/arena-mode-store";
+import { displayId } from "@/frontend/live/display-id";
 
 const initialsOf = (name: string) =>
   name.split(/s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "FE";
 import { AnimatePresence, motion } from "motion/react";
 import { useSpinFlowStore, DEMO_AGENT } from "@/frontend/stores/spin-flow-store";
+import { useSpinBoardStore } from "@/frontend/stores/spin-board-store";
 import { useBonusFlowStore } from "@/frontend/stores/bonus-flow-store";
 import { useArenaStore } from "@/frontend/stores/arena-store";
 import { useCelebrationStore } from "@/frontend/stores/celebration-store";
@@ -92,19 +94,61 @@ export function SpinFlow() {
     };
   }, [stage]);
 
+  const claimingRef = useRef(false);
+
   const close = useCallback(() => {
+    const current = useSpinFlowStore.getState().active;
+    const curStage = useSpinFlowStore.getState().stage;
+    const isLiveProd = useArenaStore.getState().dataSourceMode === "production" && !current?.demo;
+    const code = (current?.userCode || agent?.userCode || "").trim().toUpperCase();
+    // If closed from the wheel stage without completing a spin, release our claim lock cleanly.
+    if (!outcome && isLiveProd && code && (curStage === "spin" || curStage === "transition")) {
+      void fetch("/api/arena/spin/start", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        keepalive: true,
+        body: JSON.stringify({ userCode: code, displayId: displayId() }),
+      }).catch(() => {});
+    }
     // After a real spin result, go back to Daily Arena (queued popups still follow).
-    if (outcome && !useSpinFlowStore.getState().active?.demo) useArenaModeStore.getState().setPicked("daily");
+    if (outcome && !current?.demo) useArenaModeStore.getState().setPicked("daily");
     setOutcome(null);
     setStage("closing");
     setTimeout(() => finish(), reducedMotion ? 150 : 450);
-  }, [finish, reducedMotion, setStage, outcome]);
+  }, [finish, reducedMotion, setStage, outcome, agent?.userCode]);
 
-  const goSpin = useCallback(() => {
+  const goSpin = useCallback(async () => {
+    if (claimingRef.current) return;
+    const current = useSpinFlowStore.getState().active;
+    if (!current) return;
+    const isLiveProd = useArenaStore.getState().dataSourceMode === "production" && !current.demo;
+    const code = (current.userCode || agent?.userCode || "").trim().toUpperCase();
+    if (isLiveProd && code) {
+      claimingRef.current = true;
+      try {
+        const res = await fetch("/api/arena/spin/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ userCode: code, displayId: displayId() }),
+        });
+        const j = await res.json().catch(() => null);
+        if (!res.ok || !j?.ok) {
+          useSpinFlowStore.getState().dismissAgent(code);
+          void useSpinBoardStore.getState().refreshPending();
+          return;
+        }
+      } catch {
+        return;
+      } finally {
+        claimingRef.current = false;
+      }
+    }
     audioEngine.unlock();
     audioEngine.play("wheelActivate");
     setStage("transition");
-  }, [setStage]);
+  }, [setStage, agent?.userCode]);
 
   const onResult = useCallback((o: SpinOutcome) => setOutcome(o), []);
 

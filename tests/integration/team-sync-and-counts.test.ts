@@ -64,6 +64,9 @@ describe("production data sync, team raw sales counts, tie handling & SafeQuote 
   });
 
   it("Issue 1 & 3: Panthers (30 raw / 27 weighted) vs Sigma (30 raw / 27 weighted) with NULL agents.team_id match in Teams Arena and Celebration Settings, handle ties, and never double-count transfers or duplicates", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-28T18:00:00.000Z"));
+    try {
     // Seed Team Panthers (10 members) & Team Sigma (9 members) + 1 unassigned registered agent = 20 agents, all agents.team_id = NULL.
     await pool().query(
       `INSERT INTO teams (id, name, slug, logo_url, color, display_order, active, lead_name) VALUES
@@ -213,6 +216,9 @@ describe("production data sync, team raw sales counts, tie handling & SafeQuote 
     ).json();
     expect(celebAfter.isTie).toBe(false);
     expect(celebAfter.topTeam).toMatchObject({ id: "team_panthers", name: "Team Panthers", validated: 31, creditedValidated: 27.5 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("Issue 2 & 3: discovers Mahnoor Ali and Zeeshan Habib from SafeQuote by stable user_code, shows them in Agent & Team Management without auto-assigning teams, and allows assigning to Panthers or Sigma", async () => {

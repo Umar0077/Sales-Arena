@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getDbPool } from "@/database/client";
-import { resolveSpinActor, spinRequestAllowed } from "@/backend/auth/arena-device";
+import { resolvePublicSpinCaller, spinRequestAllowed } from "@/backend/auth/arena-device";
 import { completeSpin } from "@/backend/spins/execute";
 import { SpinError } from "@/backend/spins/ledger";
 import { writeAudit, requestIp } from "@/backend/auth/guard";
@@ -10,7 +10,7 @@ import { publishCatalogUpdated } from "@/backend/rewards/catalog";
 export const dynamic = "force-dynamic";
 
 /**
- * Finalizes an 'in-progress' spin once the wheel animation completes on the active TV
+ * Finalizes an 'in-progress' spin once the wheel animation completes on the active screen
  * (or recovers an interrupted spin). Idempotent: safe to call on reconnect/retry.
  */
 export async function POST(req: NextRequest) {
@@ -18,17 +18,17 @@ export async function POST(req: NextRequest) {
   const pool = getDbPool();
   if (!pool) return NextResponse.json({ ok: false, reason: "Database unavailable." }, { status: 503 });
 
-  const actor = await resolveSpinActor(req).catch(() => null);
-  if (!actor) return NextResponse.json({ ok: false, reason: "Display not authorised." }, { status: 401 });
-
-  let body: { spinId?: unknown };
+  let body: { spinId?: unknown; displayId?: unknown };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ ok: false, reason: "Invalid request." }, { status: 400 });
   }
   const spinId = typeof body.spinId === "string" ? body.spinId.trim() : "";
+  const displayId = typeof body.displayId === "string" ? body.displayId.trim() : "";
   if (!spinId || spinId.length > 64) return NextResponse.json({ ok: false, reason: "spinId is required." }, { status: 400 });
+
+  const actor = await resolvePublicSpinCaller(req, displayId);
 
   try {
     const res = await completeSpin(pool, { spinId });

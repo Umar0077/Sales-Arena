@@ -13,6 +13,7 @@ import { planSpin, scaleProfile, DEFAULT_PROFILE, type SpinPlan } from "@/fronte
 import { wheelRewards } from "@/frontend/features/spins/selector";
 import { computeSpinCredit } from "@/frontend/features/targets/eligibility";
 import { audioEngine } from "@/frontend/audio/engine";
+import { displayId } from "@/frontend/live/display-id";
 import { BrandLogo } from "@/frontend/components/brand/BrandLogo";
 import { cn } from "@/shared/utils";
 import type { Agent, Reward, RewardIcon } from "@/shared/types";
@@ -87,7 +88,6 @@ export function SpinStage({ agentId, agent: agentProp, demo = false, reducedMoti
         if (!alive) return;
         if (!j.ok) return setError("Spins are unavailable right now (database offline).");
         setServer({ authorized: Boolean(j.authorized), available: Number(j.available ?? 0), segments: (j.segments ?? []).map(toReward) });
-        if (!j.authorized) setError("This display isn't authorised to run spins. Pair it once: an admin creates a code in Admin → Spin Management → Displays, then enter it at /pair on this screen.");
       })
       .catch(() => alive && setError("Couldn't reach the server to check spins."));
     return () => {
@@ -124,8 +124,8 @@ export function SpinStage({ agentId, agent: agentProp, demo = false, reducedMoti
       async () => {
         const profile = scaleProfile(DEFAULT_PROFILE, durationScale * (reducedMotion ? 0.6 : 1));
         if (live) {
-          if (!userCode || !server?.authorized) {
-            setError("This display isn't authorised to run spins.");
+          if (!userCode) {
+            setError("Missing agent code for this spin.");
             setState("ready");
             busyRef.current = false;
             return;
@@ -137,7 +137,7 @@ export function SpinStage({ agentId, agent: agentProp, demo = false, reducedMoti
               method: "POST",
               headers: { "Content-Type": "application/json" },
               credentials: "same-origin",
-              body: JSON.stringify({ userCode, idempotencyKey: keyRef.current, claimOnly: true }),
+              body: JSON.stringify({ userCode, idempotencyKey: keyRef.current, claimOnly: true, displayId: displayId() }),
             });
             const j = await res.json().catch(() => ({}));
             if (!res.ok || !j.ok) {
@@ -213,7 +213,7 @@ export function SpinStage({ agentId, agent: agentProp, demo = false, reducedMoti
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
           keepalive: true,
-          body: JSON.stringify({ spinId: p.spinId }),
+          body: JSON.stringify({ spinId: p.spinId, displayId: displayId() }),
         }).finally(() => {
           void useSpinBoardStore.getState().refreshPending();
           void useSpinBoardStore.getState().refreshWinners();

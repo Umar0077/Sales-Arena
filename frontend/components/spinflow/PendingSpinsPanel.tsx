@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Disc3, Sparkles } from "lucide-react";
 import { useSpinBoardStore } from "@/frontend/stores/spin-board-store";
 import { useSpinFlowStore } from "@/frontend/stores/spin-flow-store";
 import { useSettingsStore } from "@/frontend/stores/settings-store";
 import { useArenaStore } from "@/frontend/stores/arena-store";
 import { AgentEmoji } from "@/frontend/components/celebrations/AgentEmoji";
+import { displayId } from "@/frontend/live/display-id";
 import { useArenaTheme } from "@/frontend/theme/arena-theme";
 import { cn } from "@/shared/utils";
 
@@ -34,6 +35,8 @@ export function PendingSpinsPanel() {
   const arenaEnabled = useSettingsStore((s) => s.arenaEnabled);
   const stage = useSpinFlowStore((s) => s.stage);
   const agents = useArenaStore((s) => s.agents);
+  const [claimingCode, setClaimingCode] = useState<string | null>(null);
+  const claimingRef = useRef(false);
 
   useEffect(() => {
     if (!pendingLoaded && arenaEnabled && spinFeatureEnabled) {
@@ -44,7 +47,32 @@ export function PendingSpinsPanel() {
   if (!arenaEnabled || !spinFeatureEnabled) return null;
   if (stage !== "idle" || (pending.length === 0 && inProgress.length === 0)) return null;
 
-  const launchSpin = (item: (typeof pending)[number]) => {
+  const launchSpin = async (item: (typeof pending)[number]) => {
+    if (claimingRef.current) return;
+    const isLiveProd = useArenaStore.getState().dataSourceMode === "production";
+    if (isLiveProd) {
+      claimingRef.current = true;
+      setClaimingCode(item.user_code);
+      try {
+        const res = await fetch("/api/arena/spin/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ userCode: item.user_code, displayId: displayId() }),
+        });
+        const j = await res.json().catch(() => null);
+        if (!res.ok || !j?.ok) {
+          useSpinFlowStore.getState().dismissAgent(item.user_code);
+          void refreshPending();
+          return;
+        }
+      } catch {
+        return;
+      } finally {
+        claimingRef.current = false;
+        setClaimingCode(null);
+      }
+    }
     const matched = agents.find((a) => a.userCode === item.user_code);
     useSpinFlowStore.getState().push({
       agentId: matched?.id ?? item.agent_id,
@@ -88,7 +116,7 @@ export function PendingSpinsPanel() {
               >
                 <div className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-white/10">
                   <AgentEmoji
-                    agentId={agentId}
+                    agentId={item.user_code || agentId}
                     name={item.name}
                     className="h-8 w-8 object-contain"
                     fallback={
@@ -108,12 +136,13 @@ export function PendingSpinsPanel() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => launchSpin(item)}
+                  disabled={claimingCode !== null}
+                  onClick={() => void launchSpin(item)}
                   data-testid={`pending-spin-cta-${item.user_code}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#FFC857] to-[#FF8A47] px-2.5 py-1.5 text-xs font-extrabold text-[#1A1206] shadow transition-transform hover:scale-[1.03] active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#FFC857] to-[#FF8A47] px-2.5 py-1.5 text-xs font-extrabold text-[#1A1206] shadow transition-transform hover:scale-[1.03] active:scale-[0.98] disabled:opacity-60"
                 >
                   <Disc3 className="h-3.5 w-3.5" />
-                  SPIN NOW
+                  {claimingCode === item.user_code ? "STARTING…" : "SPIN NOW"}
                 </button>
               </div>
             );

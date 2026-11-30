@@ -198,4 +198,73 @@ describe("PendingSpinsPanel, RecentSpinWinners & Admin PreviewTab", () => {
 
     await act(async () => root.unmount());
   });
+
+  it("PendingSpinsPanel & spin-flow-store: atomic claim opens wheel on 200, clears pending popup on 409 conflict or remote spin.started", async () => {
+    useArenaStore.setState({ dataSourceMode: "production" });
+    useSpinBoardStore.setState({
+      pendingLoaded: true,
+      pending: [{ user_code: "HAMNA", agent_id: "agt_HAMNA", name: "Hamna Nasir", available: 1 }],
+    });
+
+    // 1. Remote claim rejection (409 Conflict) prevents launching the wheel and clears popup/pending.
+    const fetchConflict = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes("/api/arena/spin/start")) {
+        return Promise.resolve(new Response(JSON.stringify({ ok: false, code: "conflict", reason: "Another screen claimed it" }), { status: 409 }));
+      }
+      return Promise.resolve(new Response(JSON.stringify({ ok: true, pending: [], inProgress: [] }), { status: 200 }));
+    });
+    vi.stubGlobal("fetch", fetchConflict);
+
+    const root = createRoot(el);
+    await act(async () => {
+      root.render(<PendingSpinsPanel />);
+    });
+    const cta = el.querySelector('[data-testid="pending-spin-cta-HAMNA"]') as HTMLButtonElement;
+    await act(async () => {
+      cta.click();
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    expect(useSpinFlowStore.getState().queue).toHaveLength(0);
+    expect(useSpinFlowStore.getState().stage).toBe("idle");
+
+    // 2. When AchievementPopup is open on a screen and remote spin.started fires (dismissAgent + markStarted), it closes immediately.
+    useSpinBoardStore.setState({
+      pendingLoaded: true,
+      pending: [{ user_code: "HAMNA", agent_id: "agt_HAMNA", name: "Hamna Nasir", available: 1 }],
+    });
+    useSpinFlowStore.setState({
+      stage: "achievement",
+      active: { id: "u1", agentId: "agt_HAMNA", userCode: "HAMNA", agentName: "Hamna Nasir", periodSales: 2, available: 1, reason: "target" },
+      queue: [],
+    });
+    useSpinFlowStore.getState().dismissAgent("HAMNA");
+    useSpinBoardStore.getState().markStarted("HAMNA");
+    expect(useSpinFlowStore.getState().stage).toBe("idle");
+    expect(useSpinFlowStore.getState().active).toBeNull();
+    expect(useSpinBoardStore.getState().pending).toEqual([]);
+
+    // 3. Atomic claim 200 launches SpinFlow on this screen cleanly.
+    useSpinBoardStore.setState({
+      pendingLoaded: true,
+      pending: [{ user_code: "HAMNA", agent_id: "agt_HAMNA", name: "Hamna Nasir", available: 1 }],
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() =>
+        Promise.resolve(new Response(JSON.stringify({ ok: true, userCode: "HAMNA", claimedBy: "d-1" }), { status: 200 })),
+      ),
+    );
+    await act(async () => {
+      root.render(<PendingSpinsPanel />);
+    });
+    await act(async () => {
+      (el.querySelector('[data-testid="pending-spin-cta-HAMNA"]') as HTMLButtonElement).click();
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    expect(useSpinFlowStore.getState().queue).toHaveLength(1);
+    expect(useSpinFlowStore.getState().queue[0]).toMatchObject({ userCode: "HAMNA", reason: "launch" });
+
+    useArenaStore.setState({ dataSourceMode: "demo" });
+    await act(async () => root.unmount());
+  });
 });

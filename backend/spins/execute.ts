@@ -3,6 +3,121 @@ import type { Pool } from "pg";
 import { applyLedgerEntry, lockBalance, SpinError } from "./ledger";
 import { arenaBroadcaster } from "../events/broadcaster";
 
+const CLAIM_COLS_KEY = Symbol.for("sales_arena.spin_claim_cols_ready");
+const CLAIM_LOCK_SECONDS = 90;
+
+/**
+ * Ensures `spin_credits.claimed_by` and `spin_credits.claimed_at` exist even before
+ * `013_spin_claim_lock` is run manually on deploy. Idempotent & cached per process.
+ */
+export async function ensureSpinClaimColumns(pool: Pool): Promise<void> {
+  const g = globalThis as unknown as { [CLAIM_COLS_KEY]?: Promise<void> };
+  if (!g[CLAIM_COLS_KEY]) {
+    g[CLAIM_COLS_KEY] = (async () => {
+      try {
+        await pool.query(
+          `ALTER TABLE spin_credits
+             ADD COLUMN IF NOT EXISTS claimed_by VARCHAR(128),
+             ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ`,
+        );
+      } catch {
+        // Non-fatal if migration 013 already ran with restricted role privileges.
+      }
+    })();
+  }
+  return g[CLAIM_COLS_KEY];
+}
+
+export interface SpinStartClaim {
+  userCode: string;
+  closerName: string;
+  available: number;
+  claimedBy: string;
+  claimedAt: string;
+}
+
+/**
+ * Atomically claims an agent's pending spin on PostgreSQL when one Live Arena screen clicks "SPIN NOW".
+ * Uses a row lock (`FOR UPDATE`) so two screens clicking at the same moment never start the same spin:
+ * the winner receives the claim, and every other screen receives a 409 conflict and clears its popup.
+ */
+export async function claimSpinStart(
+  pool: Pool,
+  args: { userCode: string; displayId: string; lockSeconds?: number },
+): Promise<SpinStartClaim> {
+  const cleanUser = args.userCode.trim().toUpperCase();
+  const cleanDisplay = args.displayId.trim().slice(0, 128);
+  if (!cleanDisplay) throw new SpinError("invalid_input", "Missing display identifier.");
+  const secs = Math.max(10, Math.floor(args.lockSeconds ?? CLAIM_LOCK_SECONDS));
+  await ensureSpinClaimColumns(pool);
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const bal = await lockBalance(client, cleanUser);
+    if (Number(bal.available) < 1) throw new SpinError("insufficient_credits", "No spins available.");
+
+    const cur = await client.query<{
+      claimed_by: string | null;
+      claimed_at: string | null;
+      lock_active: boolean;
+      closer_name: string;
+    }>(
+      `SELECT c.claimed_by,
+              c.claimed_at,
+              (c.claimed_by IS NOT NULL AND c.claimed_at > NOW() - make_interval(secs => $2)) AS lock_active,
+              COALESCE(a.name, c.user_code) AS closer_name
+         FROM spin_credits c
+         LEFT JOIN agents a ON a.user_code = c.user_code
+        WHERE c.user_code = $1`,
+      [cleanUser, secs],
+    );
+    const row = cur.rows[0];
+    if (row?.lock_active && row.claimed_by && row.claimed_by !== cleanDisplay) {
+      throw new SpinError("conflict", "Another screen has already started this spin.");
+    }
+
+    const upd = await client.query<{ claimed_at: string }>(
+      `UPDATE spin_credits
+          SET claimed_by = $2, claimed_at = NOW(), updated_at = NOW()
+        WHERE user_code = $1
+        RETURNING claimed_at`,
+      [cleanUser, cleanDisplay],
+    );
+    await client.query("COMMIT");
+    return {
+      userCode: cleanUser,
+      closerName: row?.closer_name ?? cleanUser,
+      available: Number(bal.available),
+      claimedBy: cleanDisplay,
+      claimedAt: new Date(upd.rows[0]?.claimed_at ?? Date.now()).toISOString(),
+    };
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** Releases an unspun claim lock if the user closes the wheel before spinning. */
+export async function releaseSpinClaim(
+  pool: Pool,
+  args: { userCode: string; displayId: string },
+): Promise<{ released: boolean; available: number }> {
+  const cleanUser = args.userCode.trim().toUpperCase();
+  const cleanDisplay = args.displayId.trim().slice(0, 128);
+  await ensureSpinClaimColumns(pool);
+  const { rows } = await pool.query<{ available: number }>(
+    `UPDATE spin_credits
+        SET claimed_by = NULL, claimed_at = NULL, updated_at = NOW()
+      WHERE user_code = $1 AND claimed_by = $2
+      RETURNING available::int AS available`,
+    [cleanUser, cleanDisplay],
+  );
+  return { released: rows.length > 0, available: Number(rows[0]?.available ?? 0) };
+}
+
 export interface WheelSegment {
   id: string;
   title: string;
@@ -52,9 +167,10 @@ export function weightedPick<T extends { weight: number | string }>(items: T[]):
  */
 export async function executeSpin(
   pool: Pool,
-  args: { userCode: string; idempotencyKey: string; actor: string; claimOnly?: boolean },
+  args: { userCode: string; idempotencyKey: string; actor: string; claimOnly?: boolean; displayId?: string },
 ): Promise<SpinOutcome> {
   if (!/^[A-Za-z0-9:_-]{8,120}$/.test(args.idempotencyKey)) throw new SpinError("invalid_input", "Missing or invalid spin request key.");
+  await ensureSpinClaimColumns(pool);
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -76,6 +192,19 @@ export async function executeSpin(
       };
     }
     if (Number(bal.available) < 1) throw new SpinError("insufficient_credits", "No spins available.");
+
+    // Enforce atomic claim ownership: if another display actively claimed this spin in the last 90s, refuse.
+    const cleanDisplay = args.displayId?.trim().slice(0, 128) || "";
+    const claimRow = (
+      await client.query<{ locked_other: boolean }>(
+        `SELECT (claimed_by IS NOT NULL AND ($2 = '' OR claimed_by <> $2) AND claimed_at > NOW() - make_interval(secs => $3)) AS locked_other
+           FROM spin_credits WHERE user_code = $1`,
+        [args.userCode, cleanDisplay, CLAIM_LOCK_SECONDS],
+      )
+    ).rows[0];
+    if (claimRow?.locked_other) {
+      throw new SpinError("conflict", "Another screen has already claimed this spin.");
+    }
 
     const prizes = (
       await client.query(
@@ -109,6 +238,8 @@ export async function executeSpin(
       idempotencyKey: `consume:${spinId}`,
       spinResultId: spinId,
     });
+    // Release the launch-claim lock now that the credit has been atomically consumed into spin_results.
+    await client.query(`UPDATE spin_credits SET claimed_by = NULL, claimed_at = NULL WHERE user_code = $1`, [args.userCode]);
     await client.query("COMMIT");
     return { replayed: false, spinId, reward: segments[idx], segmentIndex: idx, segments, availableLeft: led.balanceAfter };
   } catch (err) {

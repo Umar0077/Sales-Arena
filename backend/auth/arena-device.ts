@@ -45,9 +45,12 @@ export async function redeemPairingCode(pool: Pool, code: string): Promise<{ tok
   return rows[0] ? { token, deviceId: rows[0].id, label: rows[0].label } : null;
 }
 
-export type SpinActor = { kind: "admin"; id: string; label: string } | { kind: "device"; id: string; label: string };
+export type SpinActor =
+  | { kind: "admin"; id: string; label: string }
+  | { kind: "device"; id: string; label: string }
+  | { kind: "arena"; id: string; label: string };
 
-/** Who may run a spin: a signed-in admin or a paired, unrevoked Live Arena display. */
+/** Optional actor attribution: returns a signed-in admin or optionally paired display if cookies exist, else null. */
 export async function resolveSpinActor(req: NextRequest): Promise<SpinActor | null> {
   const pool = getDbPool();
   if (!pool) return null;
@@ -60,6 +63,22 @@ export async function resolveSpinActor(req: NextRequest): Promise<SpinActor | nu
     [sha256(token)],
   );
   return rows[0] ? { kind: "device", id: rows[0].id, label: rows[0].label } : null;
+}
+
+/**
+ * Resolves the caller for public Live Arena spin operations.
+ * Display pairing is optional: every connected same-site Live Arena screen is eligible
+ * even when Admin → Displays has zero paired devices.
+ */
+export async function resolvePublicSpinCaller(req: NextRequest, fallbackDisplayId?: string): Promise<SpinActor> {
+  const existing = await resolveSpinActor(req).catch(() => null);
+  if (existing) return existing;
+  const cleanId = (fallbackDisplayId ?? "").trim().replace(/[^A-Za-z0-9:_-]/g, "").slice(0, 64);
+  return {
+    kind: "arena",
+    id: cleanId || "live-arena",
+    label: cleanId ? `Arena Display (${cleanId})` : "Live Arena Display",
+  };
 }
 
 /** Spin requests must also come from this site (blocks cross-site form/fetch abuse). */
