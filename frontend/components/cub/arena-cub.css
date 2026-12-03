@@ -628,3 +628,15 @@
 .cub[data-motion="reduced"][data-pose="dance"] .cub-arm-r { transform: rotate(-140deg); }
 .cub[data-motion="reduced"][data-pose="wake"] .cub-eyes-open { opacity: 1; }
 .cub[data-motion="reduced"][data-pose="wake"] .cub-eyes-closed { opacity: 0; }
+
+/* Both sleeves, gripping paws and sale banner share the character rig. */
+.cub[data-banner="true"] .cub-arm,.cub[data-banner="true"] .cub-token { visibility:hidden; }
+.cub[data-banner="true"] .cub-rig { animation:none; }
+.cub-held-banner { animation:cub-banner-enter .22s ease-out both; transform-origin:120px 190px; }
+.cub-sale-content { height:70px; display:flex; align-items:center; justify-content:center; gap:7px; color:#F8FAFC; font-family:Arial,sans-serif; text-align:center; }
+.cub-sale-content small { display:block; color:#E6BD65; font-size:9px; font-weight:900; letter-spacing:2px; }
+.cub-sale-content strong { display:block; max-width:230px; font-size:16px; line-height:1.15; overflow-wrap:anywhere; }
+.cub-sale-content span { display:block; font-size:8px; letter-spacing:1px; margin-top:4px; }
+.cub-sale-emoji { width:48px; height:64px; object-fit:contain; }
+@keyframes cub-banner-enter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+.cub[data-motion="reduced"] .cub-held-banner { animation:none; }

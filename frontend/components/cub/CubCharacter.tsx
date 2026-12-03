@@ -1,5 +1,7 @@
 "use client";
 
+import { AgentEmoji } from "@/frontend/components/celebrations/AgentEmoji";
+import type { CubSale } from "@/frontend/cub/machine";
 import { useId } from "react";
 import { useArenaTheme } from "@/frontend/theme/arena-theme";
 
@@ -16,7 +18,7 @@ export const CUB_ASPECT = 310 / 280;
 
 const FUR_STRIPE = "#2A1A12";
 
-export function CubCharacter({ logo = "/brand/logo-mark.webp", santa }: { logo?: string; santa?: boolean }) {
+export function CubCharacter({ logo = "/brand/logo-mark.webp", santa, sale }: { logo?: string; santa?: boolean; sale?: CubSale }) {
   const { isChristmas, christmasSantaCub } = useArenaTheme();
   const isSanta = santa ?? (isChristmas && christmasSantaCub);
   const raw = useId();
@@ -25,7 +27,7 @@ export function CubCharacter({ logo = "/brand/logo-mark.webp", santa }: { logo?:
   const url = (n: string) => `url(#${id(n)})`;
 
   return (
-    <svg viewBox={CUB_VIEWBOX} className="cub-svg" data-santa={isSanta ? "true" : undefined} aria-hidden="true" focusable="false">
+    <svg viewBox={CUB_VIEWBOX} className="cub-svg" data-santa={isSanta ? "true" : undefined} aria-hidden={sale ? undefined : true} focusable="false">
       <defs>
         <radialGradient id={id("fur")} cx="45%" cy="32%" r="75%">
           <stop offset="0%" stopColor="#FFC06A" />
@@ -125,7 +127,7 @@ export function CubCharacter({ logo = "/brand/logo-mark.webp", santa }: { logo?:
         <circle cx="34" cy="227" r="5.5" fill={url("gold")} stroke="#B45309" strokeWidth="0.8" />
       </g>
 
-      <g clipPath={url("floor")}>
+      <g clipPath={sale ? undefined : url("floor")}>
         <g className="cub-rig">
           {/* tail (behind the body) */}
           <g className="cub-tail">
@@ -333,6 +335,17 @@ export function CubCharacter({ logo = "/brand/logo-mark.webp", santa }: { logo?:
             <circle className="cub-bite" cx="12" cy="-9" r="6" fill="#0B1024" />
           </g>
 
+          {sale && <g className="cub-held-banner">
+            <path d="M84 172 Q60 184 30 192 M156 172 Q180 184 210 192" fill="none" stroke={url("sleeve")} strokeWidth="18" strokeLinecap="round" />
+            <rect x="-35" y="185" width="310" height="76" rx="8" fill={isChristmas ? "#083C2F" : "#5A1021"} stroke="#E6BD65" strokeWidth="2" />
+            <foreignObject x="-29" y="188" width="298" height="70">
+              <div className="cub-sale-content" role="status" data-testid="cub-sale-banner">
+                <AgentEmoji agentId={sale.userCode || null} name={sale.agentName} className="cub-sale-emoji" />
+                <div><small>NEW SALE!</small><strong>{sale.agentName}</strong><span>JUST CLOSED A SALE!</span></div>
+              </div>
+            </foreignObject>
+            {[30,210].map(x => <g key={x}><ellipse cx={x} cy="190" rx="12" ry="9" fill={url("furLimb")} /><path d={`M${x-6} 188 v5 M${x} 187 v6 M${x+6} 188 v5`} stroke={FUR_STRIPE} strokeWidth="1.2" /></g>)}
+          </g>}
           {/* arms (in front of the body; raised paws stay in front of the head) */}
           <g className="cub-arm cub-arm-l">
             <path d="M84 168 C 76 182, 74 198, 78 212 L95 212 C 97 198, 99 184, 99 172 Z" fill={url("sleeve")} stroke={isSanta ? "#D8AF58" : "#5B6BD0"} strokeWidth="1.4" strokeLinejoin="round" />

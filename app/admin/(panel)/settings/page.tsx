@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { saveSettings } from "@/frontend/admin/global-settings";
+import { TickerSettings } from "@/frontend/components/admin/TickerSettings";
 import { GlobalPerformanceCard } from "@/frontend/components/admin/GlobalPerformanceCard";
 import { Play, RotateCcw, Eye, CheckCircle2, Sparkles, Monitor, Volume2 } from "lucide-react";
 import { useSettingsStore, DEFAULT_SETTINGS } from "@/frontend/stores/settings-store";
@@ -572,6 +573,7 @@ export default function AppearanceSoundPage() {
       </Section>
 
       <div id="global-performance">
+        <TickerSettings />
         <GlobalPerformanceCard />
       </div>
 

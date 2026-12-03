@@ -20,6 +20,7 @@ export const GLOBAL_SETTING_KEYS = [
   "spinnerTheme", "segmentColorMode", "glowIntensity", "spinnerLights", "lightSpeed", "spinDurationScale", "spinnerFallback2D",
   "leaderboardVisible", "leaderboardCount", "leaderboardCriteria", "leaderboardPeriod", "leaderboardTeamId",
   "leaderboardCampaignId", "leaderboardAnimations", "leaderboardSize", "topPerformerStyle",
+  "tickerEnabled", "tickerSpeed", "tickerModes",
   "arenaCub",
 ] as const;
 

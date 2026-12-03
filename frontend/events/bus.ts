@@ -21,7 +21,7 @@ export interface ArenaEventMap {
   "data:changed": { reason: string };
   "integration:event": { payload: unknown; accepted: boolean; message: string };
   /** Arena Cub: a committed validated sale from the server stream (never mirrored to other tabs). */
-  "cub:sale": { caseId: string; closerName: string; validatedAt: string; source: string | null };
+  "cub:sale": { userCode?: string; caseId: string; closerName: string; validatedAt: string; source: string | null };
   /** Teams Arena: teams / memberships / designations changed on the server (stream or background sync). */
   "teams:updated": Record<string, never>;
   /** Arena Cub: the stream (re)connected, re-read the authoritative activity. */

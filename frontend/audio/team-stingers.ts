@@ -3,7 +3,6 @@
 import { Howl, Howler } from "howler";
 import { TEAM_STINGERS, CHRISTMAS_TEAM_STINGERS, encodeWav, type TeamStinger } from "./synth";
 import type { CelebrationTheme } from "@/shared/teams/celebration";
-import { isChristmasAudioActive } from "@/frontend/theme/arena-theme";
 import { audioEngine } from "./engine";
 
 /**
@@ -47,7 +46,7 @@ export function playTeamStinger(theme: CelebrationTheme, prefs: StingerPrefs): "
   const state = audioEngine.readiness();
   if (state === "locked") return "locked";
   if (state === "unavailable") return "unavailable";
-  const useChristmas = prefs.forceChristmas ?? isChristmasAudioActive();
+  const useChristmas = prefs.forceChristmas ?? false;
   const howl = get(stingerFor(theme), useChristmas);
   if (!howl) return "unavailable";
   const go = () => {
@@ -72,7 +71,7 @@ export function playTeamStingerWithCompletion(
   const state = audioEngine.readiness();
   if (state === "locked") return Promise.resolve("locked");
   if (state === "unavailable") return Promise.resolve("unavailable");
-  const useChristmas = prefs.forceChristmas ?? isChristmasAudioActive();
+  const useChristmas = prefs.forceChristmas ?? false;
   const howl = get(stingerFor(theme), useChristmas);
   if (!howl) return Promise.resolve("unavailable");
 

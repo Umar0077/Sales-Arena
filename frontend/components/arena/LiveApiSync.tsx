@@ -439,7 +439,7 @@ export function LiveApiSync() {
       // Arena Cub: same stream, same dedupe (it keeps its own bounded memory too).
       arenaBus.emit(
         "cub:sale",
-        { caseId: saleKey, closerName: String(payload.closerName || payload.userCode || ""), validatedAt: String(payload.validatedAt || ""), source: payload.source ? String(payload.source) : null },
+        { userCode: String(payload.userCode || ""), caseId: saleKey, closerName: String(payload.closerName || payload.userCode || ""), validatedAt: String(payload.validatedAt || ""), source: payload.source ? String(payload.source) : null },
         { broadcast: false },
       );
 

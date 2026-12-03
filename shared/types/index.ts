@@ -255,6 +255,10 @@ export type SaleCelebrationStyle = "toast" | "banner" | "off";
 export type RevealStyle = "cinematic" | "minimal";
 
 export interface DisplaySettings {
+  tickerEnabled: boolean;
+  tickerSpeed: number;
+  tickerModes: { daily: boolean; weekly: boolean; monthly: boolean; teams: boolean; spin: boolean };
+
   intensity: VisualIntensity;
   particles: boolean;
   soundEnabled: boolean;

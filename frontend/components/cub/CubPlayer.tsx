@@ -43,7 +43,7 @@ function measure(frame: Props["frame"], boxRef?: RefObject<HTMLElement | null>):
     const b = el.getBoundingClientRect();
     if (!badge && b.width > 0) badge = { x: b.left, y: b.top, w: b.width, h: b.height };
   });
-  return { w: window.innerWidth, h: window.innerHeight, top: header ? Math.max(0, header.bottom) : 0, badge };
+  return { w: window.innerWidth, h: window.innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--arena-ticker-height")) || 0), top: header ? Math.max(0, header.bottom) : 0, badge };
 }
 
 const translateX = (el: HTMLElement) => {
@@ -247,9 +247,9 @@ export function CubPlayer({ view, cfg, frame, boxRef, motion, paused, particles,
 
   return (
     <div
-      className={frame === "viewport" ? "pointer-events-none fixed z-30" : "pointer-events-none absolute z-10"}
+      className={frame === "viewport" ? (view.sale ? "pointer-events-none fixed z-[45]" : "pointer-events-none fixed z-30") : "pointer-events-none absolute z-10"}
       // A new home position / size glides there (never unmounts, never hides); no transition mid-run.
-      style={{ left: home.left, top: home.top, width: home.boxW, height: home.boxH, transition: move ? "none" : "left 0.7s ease-in-out, top 0.7s ease-in-out, width 0.5s ease, height 0.5s ease" }}
+      style={{ left: view.sale && frame === "viewport" ? bounds.w - home.boxW * 1.06 - 8 : home.left, top: view.sale && frame === "viewport" && bounds.badge ? Math.min(home.top, bounds.badge.y - home.boxH * 1.01 - 12) : home.top, width: home.boxW, height: home.boxH, transition: move ? "none" : "left 0.7s ease-in-out, top 0.7s ease-in-out, width 0.5s ease, height 0.5s ease" }}
       data-testid={`${testId}-root`}
       data-char-height={home.charH}
       data-moving={move ? "true" : undefined}
@@ -266,6 +266,7 @@ export function CubPlayer({ view, cfg, frame, boxRef, motion, paused, particles,
         >
           <CubStage
             testId={testId}
+            sale={returning ? undefined : view.sale}
             pose={pose}
             act={returning ? null : view.act}
             playKey={`${pose}-${returning ? "home" : view.playKey}`}

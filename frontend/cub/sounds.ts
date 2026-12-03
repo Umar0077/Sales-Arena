@@ -2,7 +2,6 @@
 
 import { Howl, Howler } from "howler";
 import { CUB_SOUNDS, CHRISTMAS_CUB_SOUNDS, encodeWav, type CubSound, type ChristmasCubExtraSound } from "@/frontend/audio/synth";
-import { isChristmasAudioActive } from "@/frontend/theme/arena-theme";
 import { audioEngine } from "@/frontend/audio/engine";
 
 /**
@@ -42,7 +41,7 @@ function getChristmas(kind: CubSound | ChristmasCubExtraSound): Howl | null {
 
 export function playCubSound(kind: CubSound, volume: number): void {
   if (!Howler.ctx || Howler.ctx.state !== "running") return; // autoplay not unlocked yet: stay silent
-  const howl = isChristmasAudioActive() ? getChristmas(kind) : get(kind);
+  const howl = get(kind);
   if (!howl) return;
   if (current) current.howl.stop(current.id);
   const id = howl.play();

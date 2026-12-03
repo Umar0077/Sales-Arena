@@ -90,6 +90,7 @@ export function ArenaCub() {
         void fetch("/api/arena/cub/ack", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, display: displayId(), phase }), keepalive: true }).catch(() => {});
       },
       sound: (kind) => {
+        if (kind === "feeding") return; // The existing sale celebration owns all sale audio.
         const c = cfgRef.current;
         const s = useSettingsStore.getState();
         if (!c.sounds || !s.soundEnabled || !visibleRef.current) return;
@@ -196,7 +197,7 @@ export function ArenaCub() {
       }
       tickRef.current();
       if (!isFreshSale(p, serverNow()) || !fed.add(p.caseId)) return; // history, imports and repeats never feed
-      directorRef.current?.push({ kind: "feeding", sales: [{ caseId: p.caseId, agentName: p.closerName, validatedAt: p.validatedAt }] });
+      directorRef.current?.push({ kind: "feeding", sales: [{ caseId: p.caseId, userCode: p.userCode, agentName: p.closerName, validatedAt: p.validatedAt }] });
     });
   }, []);
 

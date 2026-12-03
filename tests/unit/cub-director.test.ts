@@ -63,14 +63,14 @@ describe("CubDirector", () => {
     expect(sounds).toEqual(["bonus", "feeding"]);
   });
 
-  it("a burst of sales is coalesced into the next celebration with the exact count", () => {
+  it("a burst displays each sale once in arrival order", () => {
     d.push(sale("A"));
     for (const id of ["B", "C", "D"]) d.push(sale(id));
-    vi.advanceTimersByTime(5000);
-    expect(last().pose).toBe("feeding");
-    vi.advanceTimersByTime(1500);
-    expect(last().bubble).toEqual({ title: "YUM! 3 validated sales!", detail: "Great work, team!" });
-    vi.advanceTimersByTime(4000);
+    for (const id of ["A", "B", "C", "D"]) {
+      expect(last().sale?.caseId).toBe(id);
+      vi.advanceTimersByTime(5000);
+    }
+    expect(last().sale).toBeUndefined();
     expect(d.state.queue).toHaveLength(0);
   });
 

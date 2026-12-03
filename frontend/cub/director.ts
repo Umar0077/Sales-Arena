@@ -11,6 +11,7 @@ import type { CubSound } from "@/frontend/audio/synth";
  */
 
 export interface CubView {
+  sale?: import("./machine").CubSale;
   pose: CubPose;
   act: "reminder" | null;
   /** Increments whenever an act starts (restarts its CSS animation). */
@@ -237,7 +238,10 @@ export class CubDirector {
       const next = this.queue.shift()!;
       // An admin command that waited past its expiry is dropped (never played late).
       if (next.kind === "command" && next.expiresAt !== undefined && next.expiresAt < this.deps.now()) continue;
-      this.start(next);
+      if (next.kind === "feeding" && next.sales.length > 1) {
+        this.queue.unshift({ kind: "feeding", sales: next.sales.slice(1) });
+        this.start({ kind: "feeding", sales: next.sales.slice(0, 1) });
+      } else this.start(next);
       return;
     }
   }
@@ -314,7 +318,7 @@ export class CubDirector {
       pose = COMMAND_POSE[p.action];
       if (p.action === "hungry" || p.action === "angry" || p.action === "sad") act = "reminder";
     } else if (p) pose = p.kind;
-    return { pose, act, playKey: this.key, bubble: this.bubble, command: p?.kind === "command" ? { id: p.id, action: p.action } : null };
+    return { sale: p?.kind === "feeding" ? p.sales[0] : undefined, pose, act, playKey: this.key, bubble: this.bubble, command: p?.kind === "command" ? { id: p.id, action: p.action } : null };
   }
 
   private emit() {

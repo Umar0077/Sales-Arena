@@ -30,6 +30,7 @@ export type CubPose =
   | "peek";
 
 export interface CubSale {
+  userCode?: string;
   caseId: string;
   agentName: string;
   validatedAt: string;
@@ -175,7 +176,7 @@ export function enqueue(queue: CubAct[], act: CubAct): CubAct[] {
     if (i >= 0) {
       const cur = q[i] as Extract<CubAct, { kind: "feeding" }>;
       const seen = new Set(cur.sales.map((s) => s.caseId));
-      q[i] = { kind: "feeding", sales: [...cur.sales, ...act.sales.filter((s) => !seen.has(s.caseId))].slice(-MAX_ITEMS) };
+      q[i] = { kind: "feeding", sales: [...cur.sales, ...act.sales.filter((s) => !seen.has(s.caseId))] };
       return sortQueue(q);
     }
   } else if (act.kind === "bonus") {

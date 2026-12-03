@@ -3,7 +3,6 @@
 import { Howl, Howler } from "howler";
 import type { SoundCategory } from "@/shared/types";
 import { GENERATORS, CHRISTMAS_GENERATORS, encodeWav } from "./synth";
-import { isChristmasAudioActive } from "@/frontend/theme/arena-theme";
 
 /** Minimum time between two plays of the same category (prevents sound chaos). */
 const MIN_INTERVAL: Record<SoundCategory, number> = {
@@ -219,7 +218,7 @@ class AudioEngine {
     // Avoid stacking minor sounds over big cinematic cues.
     if (!LOUD.includes(cat) && cat !== "tick" && cat !== "ui" && now < this.duckUntil) return;
     this.lastPlayed[cat] = now;
-    const howl = isChristmasAudioActive() ? this.getChristmasHowl(cat) : this.howls[cat];
+    const howl = this.howls[cat];
     if (!howl) return;
     if (state === "resumable") void this.whenRunning(); // Howler also resumes on play; this records it
     const id = howl.play();
@@ -248,7 +247,7 @@ class AudioEngine {
     if (now - (this.lastPlayed[cat] ?? 0) < MIN_INTERVAL[cat]) return Promise.resolve("skipped");
     if (!LOUD.includes(cat) && cat !== "tick" && cat !== "ui" && now < this.duckUntil) return Promise.resolve("skipped");
     this.lastPlayed[cat] = now;
-    const howl = isChristmasAudioActive() ? this.getChristmasHowl(cat) : this.howls[cat];
+    const howl = this.howls[cat];
     if (!howl) return Promise.resolve("skipped");
     if (state === "resumable") void this.whenRunning();
 

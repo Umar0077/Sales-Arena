@@ -9,6 +9,7 @@ import { HydrationGate } from "@/frontend/components/common/HydrationGate";
 import { ArenaContent, WhenArenaOnline } from "@/frontend/components/arena/ArenaSwitch";
 import { PoweredBy } from "@/frontend/components/brand/PoweredBy";
 import { RewardRuntime } from "@/frontend/components/rewards/RewardRuntime";
+import { LiveTicker } from "@/frontend/components/arena/LiveTicker";
 import { ArenaCub } from "@/frontend/components/cub/ArenaCub";
 import { LiveApiSync } from "@/frontend/components/arena/LiveApiSync";
 import { LiveDataGate, ArenaSkeleton } from "@/frontend/components/arena/LiveDataGate";
@@ -38,6 +39,7 @@ export default function ArenaLayout({ children }: { children: React.ReactNode })
         <PendingSpinsPanel />
         <RewardRuntime />
         <ArenaCub />
+        <LiveTicker />
       </WhenArenaOnline>
       {/* Data + settings sync keeps running while offline, so an admin can switch the arena back on remotely. */}
       <LiveApiSync />

@@ -91,6 +91,9 @@ const SOUND_KEYS = Object.keys(DEFAULT_SETTINGS.soundCategories);
 
 /** Every global setting, its validator and the event group it belongs to. */
 const SCHEMA: Record<string, { v: Validator; group: ArenaBroadcastEventType }> = {
+  tickerEnabled: { v: bool, group: "settings.appearance.updated" },
+  tickerSpeed: { v: num(20, 100), group: "settings.appearance.updated" },
+  tickerModes: { v: flags(["daily", "weekly", "monthly", "teams", "spin"]), group: "settings.appearance.updated" },
   // availability
   arenaEnabled: { v: bool, group: "arena.availability.updated" },
   arenaOfflineMessage: { v: str(200), group: "arena.availability.updated" },
