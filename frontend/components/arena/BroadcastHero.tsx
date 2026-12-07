@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import type { Sale, Agent, Team, Campaign } from "@/shared/types";
 import { Flame, Disc3, Crown, Radio } from "lucide-react";
 import { useSettingsStore } from "@/frontend/stores/settings-store";
+import { useArenaTheme } from "@/frontend/theme/arena-theme";
 import { useArenaStore } from "@/frontend/stores/arena-store";
 
 interface BroadcastHeroProps {
@@ -25,6 +26,7 @@ export const BroadcastHero = memo(function BroadcastHero({
   topAgent,
   completionRate: _completionRate,
 }: BroadcastHeroProps) {
+  const { isChristmas } = useArenaTheme();
   const spinOn = useSettingsStore((s) => s.spinFeatureEnabled);
   const liveMode = useArenaStore((s) => s.liveMode);
   return (
@@ -122,7 +124,7 @@ export const BroadcastHero = memo(function BroadcastHero({
                 <div className="relative shrink-0">
                   <div
                     className="flex h-16 w-16 items-center justify-center rounded-2xl font-heading text-2xl font-black text-white shadow-lg ring-2 ring-gold/60 ring-offset-2 ring-offset-[#151A30]"
-                    style={{ backgroundColor: topAgent.team?.color || "#7568FF" }}
+                    style={{ backgroundColor: isChristmas ? "#A61F32" : topAgent.team?.color || "#7568FF" }}
                   >
                     {topAgent.agent.initials}
                   </div>

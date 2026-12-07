@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useArenaStore } from "@/frontend/stores/arena-store";
 import { useLiveStore } from "@/frontend/stores/live-store";
 import { useSettingsStore } from "@/frontend/stores/settings-store";
@@ -9,6 +9,7 @@ import { arenaBus } from "@/frontend/events/bus";
 import { AgentEmoji } from "@/frontend/components/celebrations/AgentEmoji";
 import { useSpinBoardStore } from "@/frontend/stores/spin-board-store";
 import { useRewardsStore } from "@/frontend/stores/rewards-store";
+import { useArenaTheme } from "@/frontend/theme/arena-theme";
 import type { PeriodMetrics } from "@/shared/mock-api/schema";
 export interface NewsItem {
     id: string;
@@ -41,10 +42,38 @@ export function TickerStrip({ items, speed = 45, preview = false }: {
     preview?: boolean;
 }) {
     const reduced = useSettingsStore(s => s.motion === "reduced");
+    const { isChristmas } = useArenaTheme();
+    const stripRef = useRef<HTMLElement>(null);
+    const copyRef = useRef<HTMLDivElement>(null);
+    const [measuredWidth, setMeasuredWidth] = useState(0);
+    useEffect(() => {
+        const strip = stripRef.current;
+        const copy = copyRef.current;
+        if (!strip || !copy) return;
+        const root = document.documentElement;
+        const previous = root.style.getPropertyValue("--arena-ticker-height");
+        const measure = () => {
+            setMeasuredWidth(copy.getBoundingClientRect().width);
+            if (!preview) root.style.setProperty("--arena-ticker-height", `${strip.getBoundingClientRect().height}px`);
+        };
+        measure();
+        // CSS size, fonts and viewport changes must also move the mascot/safe area.
+        const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+        observer?.observe(strip); observer?.observe(copy);
+        window.addEventListener("resize", measure);
+        return () => {
+            observer?.disconnect();
+            window.removeEventListener("resize", measure);
+            if (!preview) {
+                if (previous) root.style.setProperty("--arena-ticker-height", previous);
+                else root.style.removeProperty("--arena-ticker-height");
+            }
+        };
+    }, [preview]);
     const width = items.reduce((n, i) => n + i.text.length * 11 + 70, 0);
-    return <aside className={preview ? "arena-ticker arena-ticker-preview" : "arena-ticker"} data-testid="live-ticker" aria-label={preview ? "Sample ticker preview" : "Live Arena news"}>
-    <b>{preview ? "SAMPLE PREVIEW" : "LIVE ARENA"}</b><div className="arena-ticker-window"><div className="arena-ticker-track" style={{ animationName: reduced ? "none" : undefined, animationDuration: `${Math.max(20, width / speed)}s` }}>
-    {[0, 1].map(copy => <div className="arena-ticker-copy" key={copy} aria-hidden={copy === 1}>{items.map(item => <span key={item.id}>{item.agentId && <AgentEmoji agentId={item.agentId} name={item.name || "Agent"} className="ticker-emoji"/>}{item.text}</span>)}</div>)}
+    return <aside ref={stripRef} data-reduced-motion={reduced || undefined} className={preview ? "arena-ticker arena-ticker-preview" : "arena-ticker"} data-testid="live-ticker" aria-label={preview ? "Sample ticker preview" : "Live Arena news"}>
+    <b>{preview ? "SAMPLE PREVIEW" : "LIVE ARENA"}</b><div className="arena-ticker-window"><div className="arena-ticker-track" style={{ animationName: reduced ? "none" : undefined, animationDuration: `${Math.max(20, (isChristmas && measuredWidth > 0 ? measuredWidth : width) / speed)}s` }}>
+    {[0, 1].map(copy => <div ref={copy === 0 ? copyRef : undefined} className="arena-ticker-copy" key={copy} aria-hidden={copy === 1}>{items.map(item => <span key={item.id}>{item.agentId && <AgentEmoji agentId={item.agentId} name={item.name || "Agent"} className="ticker-emoji"/>}{item.text}</span>)}</div>)}
     </div></div></aside>;
 }
 export function LiveTicker() {
@@ -70,10 +99,6 @@ function LiveTickerData() {
             put({ id: e.id, text: `${e.headline} • ${e.agentName || e.subline}`, agentId: e.agentId || undefined, name: e.agentName || undefined }); });
         const offSpin = arenaBus.on("spin:completed", ({ spin }) => put({ id: spin.id, text: `SPIN WINNER • ${useArenaStore.getState().agents.find(a => a.id === spin.agentId)?.name || "Agent"} • ${spin.rewardTitle}` }));
         return () => { off(); offSpin(); };
-    }, []);
-    useEffect(() => {
-        document.documentElement.style.setProperty("--arena-ticker-height", "48px");
-        return () => { document.documentElement.style.removeProperty("--arena-ticker-height"); };
     }, []);
     const items = useMemo(() => {
         if (live !== true)

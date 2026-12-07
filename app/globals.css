@@ -736,6 +736,15 @@ button, input, select, textarea { font-family: inherit; }
     radial-gradient(ellipse 75% 55% at 0% 85%, rgba(166, 31, 50, 0.42) 0%, transparent 60%),
     linear-gradient(180deg, #1E070D 0%, #120910 48%, #091512 100%);
 }
+[data-arena-theme="christmas"] .arena-backdrop__stars {
+  background-image:
+    radial-gradient(1.5px 1.5px at 20px 30px, rgba(255, 255, 255, 0.9), transparent),
+    radial-gradient(1px 1px at 120px 80px, rgba(255, 236, 196, 0.8), transparent),
+    radial-gradient(1.5px 1.5px at 200px 160px, rgba(116, 220, 169, 0.8), transparent),
+    radial-gradient(1px 1px at 60px 200px, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1.5px 1.5px at 260px 40px, rgba(255, 200, 87, 0.8), transparent),
+    radial-gradient(1px 1px at 160px 260px, rgba(255, 236, 196, 0.8), transparent);
+}
 [data-arena-theme="christmas"] .arena-backdrop__aurora--violet {
   background: radial-gradient(circle, rgba(166, 31, 50, 0.72), transparent 65%);
 }
@@ -895,3 +904,97 @@ button, input, select, textarea { font-family: inherit; }
 [data-arena-theme="christmas"] .cub-portal ellipse { stroke:#E6BD65; }
 [data-arena-theme="christmas"] .cub-portal ellipse:first-child { fill:#126B4666; }
 [data-arena-theme="christmas"] [data-testid="team-validated"] { color:#E6BD65 !important; }
+
+
+/* Christmas presentation completion. Normal Arena and Admin outside a preview
+   retain their original tokens, dimensions and animation rules. */
+[data-arena-theme="christmas"] {
+  --color-primary: #E6BD65;
+  --color-primary-hover: #F5D68E;
+  --color-secondary: #75C59D;
+  --color-background: #061D18;
+  --color-elevated: #102D24;
+  --color-surface: #173D32;
+  --color-surface-hover: #20503F;
+  --color-surface-border: #D8AF5840;
+  --color-text-primary: #FFF8EE;
+  --color-text-secondary: #D7DCCF;
+  --color-text-muted: #A7B5A9;
+  --color-purple-300: #F5D68E;
+  --color-purple-400: #E6BD65;
+  --color-purple-500: #A61F32;
+  --color-purple-600: #761B29;
+}
+[data-arena-theme="christmas"] .glow-primary { box-shadow:0 0 25px -5px #D8AF5859; }
+/* Inline --ac values describe the Normal palette; seasonal paint takes priority. */
+[data-arena-theme="christmas"] .ac-kpi { --ac: #E6BD65 !important; }
+[data-arena-theme="christmas"] .ac-kpi__bar > div { background:linear-gradient(90deg,#126B46,#E6BD65); }
+[data-arena-theme="christmas"] .ac-kpi__label { color:#D7DCCF; }
+[data-arena-theme="christmas"] .ac-kpi__sub { color:#A7B5A9; }
+[data-arena-theme="christmas"] .ac-empty { background:radial-gradient(60% 80% at 50% 0%,#D8AF5818,transparent 70%); }
+[data-arena-theme="christmas"] [data-testid="broadcast-hero"] {
+  background:linear-gradient(135deg,#102D24,#240C13);
+  box-shadow:0 30px 70px -40px #D8AF5866;
+}
+[data-arena-theme="christmas"] .ac-podium-spot--monthly {
+  background:radial-gradient(50% 55% at 50% 30%,#D8AF5838,transparent 70%),radial-gradient(45% 50% at 20% 60%,#126B4633,transparent 70%);
+}
+[data-arena-theme="christmas"] section:has(> .ac-podium-spot) li[data-rank],
+[data-arena-theme="christmas"] [data-testid="hero-mvp"] {
+  background:radial-gradient(90% 70% at 50% 0%,#D8AF5820,transparent 70%),linear-gradient(180deg,#173D32,#10271E) !important;
+}
+@media (max-width:1600px) {
+  [data-arena-theme="christmas"] header.sticky > div {
+    height:auto;
+    flex-wrap:wrap;
+    padding-top:8px;
+    padding-bottom:8px;
+  }
+}
+[data-arena-theme="christmas"] [data-testid="teams-screen"] h1 .bg-clip-text {
+  background-image:linear-gradient(90deg,#FFF8EE,#E6BD65);
+}
+[data-arena-theme="christmas"] [data-testid="teams-screen"] .teams-vs {
+  background:radial-gradient(circle at 50% 35%,#FFF8EE20,#083C2F 65%) !important;
+  box-shadow:0 0 0 1px #D8AF5873,0 0 34px -6px #126B46B3 !important;
+}
+[data-arena-theme="christmas"] .wtp-backdrop {
+  background:radial-gradient(ellipse at 50% 40%,#D8AF5838,transparent 70%),radial-gradient(ellipse at 50% 100%,#126B4638,transparent 70%),#091B16F2;
+}
+[data-arena-theme="christmas"] [data-testid="sale-celebration-fallback"] { background:linear-gradient(135deg,#D8AF584D,#126B4626); }
+[data-arena-theme="christmas"] .reveal-rays {
+  background:repeating-conic-gradient(from 0deg,#D8AF582E 0deg 5deg,transparent 5deg 12deg,#126B4626 12deg 15deg,transparent 15deg 22deg);
+}
+[data-arena-theme="christmas"] .cub-bubble {
+  background:linear-gradient(180deg,#173D32F5,#10271EF5);
+  border-color:#D8AF588C;
+  box-shadow:0 0 0 1px #D8AF5820,0 10px 30px #0007,0 0 22px #126B4659;
+}
+/* Fixed ticker stays above decorations; measured height drives the existing
+   mascot safe area. The main content can scroll fully clear of the strip. */
+[data-arena-theme="christmas"] .arena-ticker {
+  height:clamp(64px,4vw,96px);
+  font-size:clamp(22px,1.35vw,34px);
+  font-weight:600;
+  line-height:1.3;
+  color:#FFF8EE;
+  border-top:2px solid #D8AF58;
+  box-shadow:0 -8px 24px #0004;
+}
+[data-arena-theme="christmas"] .arena-ticker > b {
+  padding:0 clamp(14px,1.5vw,40px);
+  font-size:clamp(12px,.85vw,22px);
+  letter-spacing:.12em;
+  flex-shrink:0;
+}
+[data-arena-theme="christmas"] .arena-ticker-copy > span { gap:16px; padding:4px clamp(24px,2.4vw,64px); }
+[data-arena-theme="christmas"] .ticker-emoji { width:clamp(42px,2.7vw,64px); height:clamp(42px,2.7vw,64px); }
+[data-arena-theme="christmas"] .arena-content { padding-bottom:calc(var(--arena-ticker-height,0px) + 32px); }
+[data-arena-theme="christmas"] .arena-ticker[data-reduced-motion="true"] .arena-ticker-window { overflow-x:auto; }
+@media (max-width:600px) {
+  [data-arena-theme="christmas"] .arena-ticker > b { max-width:100px; white-space:normal; padding:0 12px; }
+}
+/* Lite and static modes retain their particle budgets without per-flake glow. */
+.xmas-snowfall[data-snowfall-motion="lite"] .xmas-flake,
+.xmas-snowfall[data-snowfall-motion="static"] .xmas-flake { box-shadow:none; }
+.xmas-snowfall[data-snowfall-motion="static"] .xmas-flake { animation:none; will-change:auto; }

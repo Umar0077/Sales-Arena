@@ -104,9 +104,9 @@ export function WeeklyTopCelebration({ event, motion }: { event: CelebrationEven
               data-testid="weekly-top-team"
               className="inline-flex items-center gap-2 rounded-full border px-4 py-1.5 font-heading text-[clamp(12px,1.5vh,18px)] font-bold uppercase tracking-[0.14em]"
               style={{
-                borderColor: `${event.teamColor || "#F5C451"}77`,
-                background: `${event.teamColor || "#F5C451"}22`,
-                color: event.teamColor || "#FFE7A6",
+                borderColor: `${isChristmas ? "#D8AF58" : event.teamColor || "#F5C451"}77`,
+                background: `${isChristmas ? "#D8AF58" : event.teamColor || "#F5C451"}22`,
+                color: isChristmas ? "#FFF8EE" : event.teamColor || "#FFE7A6",
               }}
             >
               {event.teamName}

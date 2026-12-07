@@ -106,7 +106,7 @@ export interface CelebrationViewProps {
 export function TeamSaleCelebrationView({ item, name, logoUrl, color, accent, total, motionLevel }: CelebrationViewProps) {
   const { isChristmas, theme: arenaTheme } = useArenaTheme();
   const theme = themeFor(item.team);
-  const pal = theme === "crest" ? { ...PALETTE.crest, a: color, b: accent ?? PALETTE.crest.b } : PALETTE[theme];
+  const pal = isChristmas ? { a: "#E6BD65", b: "#126B46", text: "linear-gradient(180deg,#FFF8EE,#E6BD65)" } : theme === "crest" ? { ...PALETTE.crest, a: color, b: accent ?? PALETTE.crest.b } : PALETTE[theme];
   const headline = headlineFor(name);
   const christmasHeadline = `${name.trim().toUpperCase()} — CHRISTMAS SALE!`;
   const agent = item.event.agentName || item.event.agentId || "";

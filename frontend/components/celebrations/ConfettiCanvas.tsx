@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useSettingsStore } from "@/frontend/stores/settings-store";
+import { useArenaTheme } from "@/frontend/theme/arena-theme";
 import { QUALITY_PRESETS } from "@/frontend/performance/quality";
 
 interface Particle {
@@ -19,6 +20,7 @@ interface Particle {
 
 const COLORS = ["#7568FF", "#27D5FF", "#36E0B5", "#FFC857", "#FF647C", "#FFFFFF"];
 /** Golden confetti for the Weekly Top Performer ceremony. */
+const CHRISTMAS = ["#A61F32", "#126B46", "#D8AF58", "#FFF8EE", "#F5D07A"];
 const GOLD = ["#FFD978", "#F5C451", "#E9B04A", "#FFF1C4", "#C98A2E", "#FFFFFF"];
 
 export function ConfettiCanvas({
@@ -28,6 +30,7 @@ export function ConfettiCanvas({
   active: boolean;
   tier?: string;
 }) {
+  const { isChristmas } = useArenaTheme();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const settings = useSettingsStore();
 
@@ -49,7 +52,7 @@ export function ConfettiCanvas({
     window.addEventListener("resize", onResize);
 
     const isHighTier = tier === "team-target" || tier === "top-performer" || tier === "special" || tier === "weekly-top";
-    const palette = tier === "weekly-top" ? GOLD : COLORS;
+    const palette = isChristmas ? CHRISTMAS : tier === "weekly-top" ? GOLD : COLORS;
     // Particle budget follows the display's quality (full count at High / Ultra; fewer on Performance / Lite).
     const q = settings.quality === "auto" ? settings.autoQuality : settings.quality;
     const budget = Math.min(1, Math.max(0.2, QUALITY_PRESETS[q as keyof typeof QUALITY_PRESETS]?.particles ?? 1));
@@ -124,7 +127,7 @@ export function ConfettiCanvas({
       window.removeEventListener("resize", onResize);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the budget is read once per burst (a quality change mid-burst does not restart it)
-  }, [active, tier, settings.particles]);
+  }, [active, tier, settings.particles, isChristmas]);
 
   if (!active || !settings.particles) return null;
 

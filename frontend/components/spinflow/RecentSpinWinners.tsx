@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { Trophy } from "lucide-react";
 import { useSpinBoardStore } from "@/frontend/stores/spin-board-store";
+import { useArenaTheme } from "@/frontend/theme/arena-theme";
 import { useArenaStore } from "@/frontend/stores/arena-store";
 import { RewardIconView } from "@/frontend/components/brand/RewardIconView";
 import { AgentEmoji } from "@/frontend/components/celebrations/AgentEmoji";
@@ -28,6 +29,7 @@ function formatShortTime(iso: string): string {
  * (/api/arena/spin/recent-winners), shown on Daily, Weekly, and Monthly Arena.
  */
 export function RecentSpinWinners({ limit = 6 }: { limit?: number }) {
+  const { isChristmas } = useArenaTheme();
   const winners = useSpinBoardStore((s) => s.winners);
   const winnersLoaded = useSpinBoardStore((s) => s.winnersLoaded);
   const refreshWinners = useSpinBoardStore((s) => s.refreshWinners);
@@ -87,7 +89,7 @@ export function RecentSpinWinners({ limit = 6 }: { limit?: number }) {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-bold text-white">{w.name}</div>
-                  <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: w.reward_color || "#FFC857" }}>
+                  <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: isChristmas ? "#E6BD65" : w.reward_color || "#FFC857" }}>
                     <RewardIconView icon={(w.reward_icon || "gift") as RewardIcon} className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{w.reward_title}</span>
                     {w.mode === "admin_demo_historical_result" && (

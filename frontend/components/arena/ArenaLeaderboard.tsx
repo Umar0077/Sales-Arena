@@ -2,9 +2,11 @@
 
 import type { LeaderboardEntry } from "@/shared/types";
 import { Trophy, Medal, ChevronUp, ChevronDown, Minus, Crown } from "lucide-react";
+import { useArenaTheme } from "@/frontend/theme/arena-theme";
 import Link from "next/link";
 
 export function ArenaLeaderboard({ entries }: { entries: LeaderboardEntry[] }) {
+  const { isChristmas } = useArenaTheme();
   const topList = entries.slice(0, 7);
 
   return (
@@ -60,7 +62,7 @@ export function ArenaLeaderboard({ entries }: { entries: LeaderboardEntry[] }) {
                 <div
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-heading text-xs font-bold text-white"
                   style={{
-                    backgroundColor: entry.team?.color || "#7568FF",
+                    backgroundColor: isChristmas ? "#A61F32" : entry.team?.color || "#7568FF",
                   }}
                 >
                   {entry.agent.initials}

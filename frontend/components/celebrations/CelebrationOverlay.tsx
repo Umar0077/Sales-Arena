@@ -182,7 +182,7 @@ export function CelebrationOverlay({ previewEvent }: { previewEvent?: import("@/
               className="pointer-events-none fixed left-1/2 top-1/2 z-40 h-[58vmin] w-[58vmin] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-45"
               style={{
                 background:
-                  "radial-gradient(circle, rgba(255, 200, 87, 0.42) 0%, rgba(117, 104, 255, 0.24) 45%, transparent 70%)",
+                  isChristmas ? "radial-gradient(circle, #D8AF5866, #126B4644 48%, transparent 72%)" : "radial-gradient(circle, rgba(255, 200, 87, 0.42) 0%, rgba(117, 104, 255, 0.24) 45%, transparent 70%)",
               }}
               aria-hidden
             />
@@ -286,7 +286,7 @@ export function CelebrationOverlay({ previewEvent }: { previewEvent?: import("@/
                   className="pointer-events-none absolute left-1/2 top-1/2 h-[clamp(190px,30vh,340px)] w-[clamp(190px,30vh,340px)] -translate-x-1/2 -translate-y-1/2 rounded-full"
                   style={{
                     background:
-                      "radial-gradient(circle, rgba(255, 200, 87, 0.36) 0%, rgba(117, 104, 255, 0.22) 48%, transparent 72%)",
+                      isChristmas ? "radial-gradient(circle, #D8AF5866, #126B4644 48%, transparent 72%)" : "radial-gradient(circle, rgba(255, 200, 87, 0.36) 0%, rgba(117, 104, 255, 0.22) 48%, transparent 72%)",
                   }}
                   aria-hidden
                 />

@@ -46,6 +46,7 @@ export function PrizeReveal({ agent, team, reward, spinsLeft, reducedMotion, onD
     return () => clearTimeout(t);
   }, [holding]);
 
+  const displayColor = isChristmas ? "#D8AF58" : reward.color;
   const vals = { agent: agent.name.split(" ")[0].toUpperCase(), prize: reward.title.toUpperCase(), sales: "", spins: "" };
   const cinematic = style === "cinematic";
 
@@ -66,7 +67,7 @@ export function PrizeReveal({ agent, team, reward, spinsLeft, reducedMotion, onD
       {cinematic && !reducedMotion && <div className="reveal-rays pointer-events-none absolute left-1/2 top-1/2 h-[160vmax] w-[160vmax] -translate-x-1/2 -translate-y-1/2" />}
       <div
         className="pointer-events-none absolute left-1/2 top-1/2 h-[60vmin] w-[60vmin] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl opacity-50"
-        style={{ background: `radial-gradient(circle, ${reward.color}, transparent 65%)` }}
+        style={{ background: `radial-gradient(circle, ${displayColor}, transparent 65%)` }}
       />
       <ConfettiCanvas active tier="special" />
 
@@ -80,8 +81,8 @@ export function PrizeReveal({ agent, team, reward, spinsLeft, reducedMotion, onD
         <motion.div
           className="relative mx-auto mb-7 grid h-36 w-36 place-items-center rounded-full sm:h-44 sm:w-44"
           style={{
-            background: `radial-gradient(circle at 35% 30%, ${reward.color}AA, ${reward.color}33 55%, #0B1022 100%)`,
-            boxShadow: `0 0 0 3px ${reward.color}88, 0 0 70px ${reward.color}AA, inset 0 0 40px rgba(255,255,255,0.15)`,
+            background: `radial-gradient(circle at 35% 30%, ${displayColor}AA, ${displayColor}33 55%, #0B1022 100%)`,
+            boxShadow: `0 0 0 3px ${displayColor}88, 0 0 70px ${displayColor}AA, inset 0 0 40px rgba(255,255,255,0.15)`,
           }}
           initial={reducedMotion ? undefined : { rotate: -25 }}
           animate={reducedMotion ? undefined : { rotate: 0 }}

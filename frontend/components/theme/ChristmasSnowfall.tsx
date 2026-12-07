@@ -22,11 +22,11 @@ function buildFlakes(count: number): Flake[] {
   for (let i = 0; i < count; i++) {
     // Deterministic pseudo-random distribution so SSR and hydration match without layout shifts
     const left = ((i * 37 + 11) % 100) + ((i % 5) * 0.15);
-    const size = 2.5 + ((i * 7) % 5) * 1.1;
+    const size = 4 + ((i * 7) % 5) * 1.25;
     const duration = 11 + ((i * 13) % 11) * 1.1;
     const delay = -(((i * 17) % 20) * 0.75);
     const drift = ((i % 2 === 0 ? 1 : -1) * (10 + ((i * 11) % 22)));
-    const opacity = 0.25 + ((i * 5) % 6) * 0.09;
+    const opacity = 0.36 + ((i * 5) % 6) * 0.08;
     const gold = i % 7 === 0;
     flakes.push({ id: i, left, size, duration, delay, drift, opacity, gold });
   }
@@ -67,7 +67,7 @@ export function ChristmasSnowfall({
   const flakeCount = useMemo(() => {
     if (!active) return 0;
     if (reducedMotion) return 14;
-    const base = intensity === "medium" ? 44 : 24;
+    const base = intensity === "medium" ? 72 : 42;
     return lite ? Math.max(10, Math.round(base * 0.45)) : base;
   }, [active, intensity, lite, reducedMotion]);
 

@@ -31,7 +31,7 @@ export function WeeklyTopTeamCelebration({
   const [logoBroken, setLogoBroken] = useState(false);
   const dur = WEEKLY_TOP_MS[motion];
   const teamName = event.teamName ?? "Winning Team";
-  const teamColor = event.teamColor || "#F5C451";
+  const teamColor = isChristmas ? "#D8AF58" : event.teamColor || "#F5C451";
   const sales = Math.max(0, event.value ?? 0);
   const members = event.teamMembers ?? [];
 

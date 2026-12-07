@@ -274,7 +274,14 @@ export function CubCharacter({ logo = "/brand/logo-mark.webp", santa, sale }: { 
               <circle cx="140" cy="128" r="1.4" /><circle cx="144" cy="133" r="1.4" /><circle cx="138" cy="134" r="1.4" />
             </g>
 
-            {isSanta && <path data-testid="cub-santa-beard" d="M91 134 Q98 145 106 142 Q111 154 120 151 Q129 154 134 142 Q142 145 149 134 Q149 152 140 155 Q136 164 127 162 Q120 169 113 162 Q104 164 100 155 Q91 152 91 134Z" fill={url("santaFur")} stroke="#E5D5BE" strokeWidth="0.8" />}
+            {isSanta && (
+              <g data-testid="cub-santa-beard">
+                {/* Open at the muzzle: every mouth expression remains unobscured.
+                    Attached to the existing head rig, with soft scalloped fur. */}
+                <path d="M85 127 Q91 138 102 141 Q108 154 120 153 Q132 154 138 141 Q149 138 155 127 Q161 147 153 157 Q156 168 144 172 Q141 183 130 179 Q120 189 110 179 Q99 183 96 172 Q84 168 87 157 Q79 147 85 127Z" fill={url("santaFur")} stroke="#E5D5BE" strokeWidth="0.9" />
+                <path d="M92 148 Q95 160 104 163 M148 148 Q145 160 136 163 M108 160 Q110 174 120 177 Q130 174 132 160" fill="none" stroke="#E5D5BE" strokeWidth="1.2" strokeLinecap="round" opacity="0.65" />
+              </g>
+            )}
             {/* mouths (one shown per state) */}
             <path className="cub-mouth cub-mouth-smile" d="M120 127 L120 131 M110 130 Q115 137 120 131 Q125 137 130 130" fill="none" stroke="#5A2A1A" strokeWidth="2.3" strokeLinecap="round" />
             <g className="cub-mouth cub-mouth-open">

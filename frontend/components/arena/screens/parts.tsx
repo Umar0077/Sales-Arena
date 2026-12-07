@@ -7,17 +7,20 @@ import { TimeAgo } from "@/frontend/components/common/TimeAgo";
 import { formatReward } from "@/frontend/rewards/engine";
 import { useArenaStore } from "@/frontend/stores/arena-store";
 import type { BonusAward } from "@/frontend/stores/rewards-store";
+import { useArenaTheme } from "@/frontend/theme/arena-theme";
 import { cn } from "@/shared/utils";
 
 /** Screen heading: name, active campaign rule and an honest "Demo data" label. */
 export function ScreenTitle({ eyebrow, title, rule, accent, inactiveNote, tone }: { eyebrow: string; title: string; rule?: string; accent: string; inactiveNote?: string; tone?: "championship" }) {
   const dataSourceMode = useArenaStore((s) => s.dataSourceMode);
+  const { isChristmas } = useArenaTheme();
+  accent = isChristmas ? "#E6BD65" : accent;
   const champ = tone === "championship";
 
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="hidden h-11 w-1.5 shrink-0 rounded-full sm:block" style={{ background: champ ? "linear-gradient(180deg, #FFE08A, #7568FF)" : `linear-gradient(180deg, ${accent}, transparent)`, boxShadow: `0 0 16px ${champ ? "rgba(255,200,87,0.5)" : `${accent}66`}` }} />
+        <span className="hidden h-11 w-1.5 shrink-0 rounded-full sm:block" style={{ background: champ ? (isChristmas ? "linear-gradient(180deg, #FFE08A, #126B46)" : "linear-gradient(180deg, #FFE08A, #7568FF)") : `linear-gradient(180deg, ${accent}, transparent)`, boxShadow: `0 0 16px ${champ ? "rgba(255,200,87,0.5)" : `${accent}66`}` }} />
         <div className="min-w-0">
           <p className="text-xs font-bold tracking-[0.3em]" style={{ color: champ ? "#FFD978" : accent }}>{eyebrow}</p>
           <h1
@@ -98,6 +101,8 @@ export const STAT_ICONS = { Gift, Target, Trophy, Users, BadgeCheck };
 
 /** Feed of awards for a program and period. */
 export function AwardFeed({ title, awards, currency, accent, empty }: { title: string; awards: BonusAward[]; currency: string; accent: string; empty: string }) {
+  const { isChristmas } = useArenaTheme();
+  accent = isChristmas ? "#E6BD65" : accent;
   return (
     <div className="ac-panel flex h-full flex-col p-5 lg:p-6">
       <div className="mb-4 flex items-center justify-between border-b border-white/[0.06] pb-3">

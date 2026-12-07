@@ -23,7 +23,7 @@ export default function ArenaLayout({ children }: { children: React.ReactNode })
       <ArenaBackdrop />
       <ChristmasSnowfall />
       <ArenaHeader />
-      <main className="flex-1 flex flex-col pb-24">
+      <main className="arena-content flex-1 flex flex-col pb-24">
         <HydrationGate fallback={<ArenaSkeleton />}>
           <ArenaContent>
             <LiveDataGate>{children}</LiveDataGate>
