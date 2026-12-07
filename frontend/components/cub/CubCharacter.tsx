@@ -274,6 +274,7 @@ export function CubCharacter({ logo = "/brand/logo-mark.webp", santa, sale }: { 
               <circle cx="140" cy="128" r="1.4" /><circle cx="144" cy="133" r="1.4" /><circle cx="138" cy="134" r="1.4" />
             </g>
 
+            {isSanta && <path data-testid="cub-santa-beard" d="M91 134 Q98 145 106 142 Q111 154 120 151 Q129 154 134 142 Q142 145 149 134 Q149 152 140 155 Q136 164 127 162 Q120 169 113 162 Q104 164 100 155 Q91 152 91 134Z" fill={url("santaFur")} stroke="#E5D5BE" strokeWidth="0.8" />}
             {/* mouths (one shown per state) */}
             <path className="cub-mouth cub-mouth-smile" d="M120 127 L120 131 M110 130 Q115 137 120 131 Q125 137 130 130" fill="none" stroke="#5A2A1A" strokeWidth="2.3" strokeLinecap="round" />
             <g className="cub-mouth cub-mouth-open">

@@ -882,3 +882,16 @@ button, input, select, textarea { font-family: inherit; }
 [data-arena-theme="christmas"] .arena-backdrop { background:radial-gradient(ellipse at 12% 10%,#5A1021 0,transparent 55%),radial-gradient(ellipse at 85% 85%,#126B4660,transparent 60%),#061d18; }
 [data-arena-theme="christmas"] .ac-panel,[data-arena-theme="christmas"] .ac-kpi { border-color:#E6BD6560; background:linear-gradient(135deg,#083C2Fef,#240c18f5); box-shadow:inset 0 1px #E6BD6530,0 8px 24px #0004; }
 [data-arena-theme="christmas"] .arena-ticker { background:linear-gradient(90deg,#5A1021,#083C2F); }
+
+/* Christmas Teams accents: scoped tokens leave Normal/team identity unchanged. */
+[data-arena-theme="christmas"] [data-testid="teams-screen"] { --color-primary:#E6BD65; --color-secondary:#126B46; }
+[data-arena-theme="christmas"] [data-testid="teams-screen"] .text-primary { color:#E6BD65; }
+[data-arena-theme="christmas"] [data-testid="teams-screen"] .teams-vs { border-color:#E6BD65; box-shadow:0 0 32px #126B4644; color:#E6BD65; background:#083C2F; }
+[data-arena-theme="christmas"] [role="tab"][aria-selected="true"] { background:#126B46; border-color:#E6BD65; box-shadow:0 0 16px #126B4666; }
+[data-arena-theme="christmas"] [data-testid="teams-screen"] [data-testid="designation"] { color:#E6BD65; background:#126B4633; }
+[data-arena-theme="christmas"] [data-testid="teams-top3"] > .pointer-events-none { background:radial-gradient(ellipse at top,#E6BD6522,transparent 65%),radial-gradient(ellipse at bottom right,#126B4633,transparent 70%) !important; }
+[data-arena-theme="christmas"] [data-testid="teams-screen"] [data-testid="team-logo"] { filter:sepia(1) saturate(.7) !important; }
+[data-arena-theme="christmas"] [role="tab"][aria-selected="true"] > .absolute { background:linear-gradient(90deg,#126B46,#083C2F); box-shadow:0 0 18px -4px #E6BD65; }
+[data-arena-theme="christmas"] .cub-portal ellipse { stroke:#E6BD65; }
+[data-arena-theme="christmas"] .cub-portal ellipse:first-child { fill:#126B4666; }
+[data-arena-theme="christmas"] [data-testid="team-validated"] { color:#E6BD65 !important; }

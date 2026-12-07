@@ -202,11 +202,7 @@ export function ThemeTvPreview({
     if (kind === "sale") {
       audioEngine.playThemePreview("sale", useChristmasAudio ? "christmas" : "normal");
     } else if (kind === "bonus") {
-      if (useChristmasAudio) {
-        audioEngine.playThemePreview("target", "christmas");
-      } else {
-        playCelebrationSound("bonus", { allowed: true });
-      }
+      playCelebrationSound("bonus", { allowed: true });
     } else if (kind === "team") {
       playTeamStinger("lion", {
         soundEnabled: true,

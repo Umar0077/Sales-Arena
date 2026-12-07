@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useArenaTheme } from "@/frontend/theme/arena-theme";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { Crown, Send, BadgeCheck, Percent, Users, Trophy, ShieldAlert, TrendingUp, TrendingDown, Radio } from "lucide-react";
 import { useReducedMotion } from "@/frontend/performance/reduced-motion";
@@ -151,7 +152,13 @@ export function TeamsScreen() {
       /* per-tab convenience only */
     }
   };
-  const { data, status } = useTeamStandings(period);
+  const { data: sourceData, status } = useTeamStandings(period);
+  const { isChristmas } = useArenaTheme();
+  const holidayColor = (slug: string | null) => slug === "panthers" ? "#B91C1C" : "#126B46";
+  const data = useMemo(() => isChristmas && sourceData ? { ...sourceData,
+    teams: sourceData.teams.map(t => ({...t, color: holidayColor(t.slug), accentSecondary: "#E6BD65"})),
+    top: sourceData.top.map(p => ({...p, teamColor: holidayColor(p.teamSlug)})),
+  } : sourceData, [isChristmas, sourceData]);
   const reducedSystem = useReducedMotion();
   const quality = useSettingsStore((s) => s.quality);
   const animate = !reducedSystem && quality !== "performance";
@@ -213,7 +220,7 @@ export function TeamsScreen() {
                 onClick={() => choose(p.id)}
                 className={cn(
                   "rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary min-[1800px]:px-4 min-[1800px]:py-2 min-[1800px]:text-base",
-                  period === p.id ? "bg-gradient-to-r from-primary to-[#8B5CFF] text-white shadow-[0_0_18px_-4px_rgba(117,104,255,0.9)]" : "text-text-secondary hover:text-white",
+                  period === p.id ? (isChristmas ? "bg-gradient-to-r from-[#126B46] to-[#083C2F] text-white shadow-[0_0_18px_-4px_#E6BD65]" : "bg-gradient-to-r from-primary to-[#8B5CFF] text-white shadow-[0_0_18px_-4px_rgba(117,104,255,0.9)]") : "text-text-secondary hover:text-white",
                 )}
               >
                 {p.label}

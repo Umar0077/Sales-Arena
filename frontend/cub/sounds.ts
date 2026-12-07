@@ -28,6 +28,11 @@ function get(kind: CubSound): Howl | null {
 
 function getChristmas(kind: CubSound | ChristmasCubExtraSound): Howl | null {
   if (typeof window === "undefined") return null;
+  if (kind === "hohoho") {
+    if (!christmasHowls[kind]) christmasHowls[kind] = new Howl({src:["/audio/christmas/ho-ho-ho.wav"],format:["wav"],preload:true,pool:1});
+    return christmasHowls[kind] ?? null;
+  }
+  if (kind === "bonus") return get(kind); // Bonus effects never select the Santa voice.
   if (!christmasHowls[kind]) {
     try {
       const url = URL.createObjectURL(new Blob([encodeWav(CHRISTMAS_CUB_SOUNDS[kind]())], { type: "audio/wav" }));
