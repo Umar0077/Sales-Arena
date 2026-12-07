@@ -951,6 +951,15 @@ button, input, select, textarea { font-family: inherit; }
     padding-bottom:8px;
   }
 }
+.teams-heading-name {
+  -webkit-text-stroke: clamp(.8px, .035em, 1.8px) rgba(255,255,255,.9);
+  paint-order: stroke fill;
+}
+@supports not (-webkit-text-stroke: 1px white) {
+  .teams-heading-name {
+    text-shadow: -1px 0 white, 1px 0 white, 0 -1px white, 0 1px white !important;
+  }
+}
 [data-arena-theme="christmas"] [data-testid="teams-screen"] h1 .bg-clip-text {
   background-image:linear-gradient(90deg,#FFF8EE,#E6BD65);
 }

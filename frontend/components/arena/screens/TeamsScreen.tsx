@@ -182,9 +182,9 @@ export function TeamsScreen() {
           </p>
           {data && data.teams.length === 2 ? (
             <h1 className="font-heading text-[1.9rem] font-extrabold uppercase leading-tight tracking-wide lg:text-[2.5rem] min-[1800px]:text-[3.2rem]" data-testid="arena-screen-title">
-              <span style={{ color: data.teams[0].color, textShadow: `0 0 26px ${data.teams[0].color}88` }}>{shortName(data.teams[0].name)}</span>
+              <span className="teams-heading-name" style={{ color: data.teams[0].color, textShadow: `0 0 26px ${data.teams[0].color}88` }}>{shortName(data.teams[0].name)}</span>
               <span className="mx-3 bg-gradient-to-b from-[#FFE7A3] to-[#F5C451] bg-clip-text text-transparent">VS</span>
-              <span style={{ color: data.teams[1].color, textShadow: `0 0 26px ${data.teams[1].color}88` }}>{shortName(data.teams[1].name)}</span>
+              <span className="teams-heading-name" style={{ color: data.teams[1].color, textShadow: `0 0 26px ${data.teams[1].color}88` }}>{shortName(data.teams[1].name)}</span>
             </h1>
           ) : (
             <h1 className="font-heading text-2xl font-extrabold leading-tight lg:text-[2.1rem] min-[1800px]:text-[2.6rem]" data-testid="arena-screen-title">
