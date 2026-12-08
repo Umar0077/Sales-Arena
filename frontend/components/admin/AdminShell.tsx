@@ -22,6 +22,7 @@ const ADMIN_NAV: Array<{ href: string; label: string; icon: typeof Shield; exact
   { href: "/admin/system", label: "System Health", icon: Activity },
   { href: "/admin/programs", label: "Reward Programs", icon: Award },
   { href: "/admin/arena", label: "Live Arena Controls", icon: MonitorPlay },
+  { href: "/admin/mascot-actions", label: "Mascot Actions", icon: PartyPopper },
   { href: "/admin/agents", label: "Agent Management", icon: Users },
   { href: "/admin/teams", label: "Team Management", icon: Shield },
   { href: "/admin/performance", label: "Sales & Performance", icon: BarChart3 },

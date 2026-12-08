@@ -4,6 +4,8 @@ import { arenaBroadcaster } from "@/backend/events/broadcaster";
 import { startPgEventBus } from "@/backend/events/pg-bus";
 import { deniedResponse, evaluateAccess } from "@/backend/security/enforce";
 import { resolveDeviceId } from "@/backend/auth/arena-device";
+import { getDbPool } from "@/database/client";
+import { readDanceState } from "@/backend/cub/dance";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +59,11 @@ export async function GET(req: NextRequest) {
       );
 
       // Subscribe to internal real-time broadcaster
-      unsubscribe = arenaBroadcaster.subscribe((event) => {
+      unsubscribe = arenaBroadcaster.subscribe(async (event) => {
+        if (event.type === "mascot.dance.command" && (event.payload as {action?:string}).action !== "stop") {
+          // Fail closed at delivery, too: queued/relayed play commands cannot bypass deactivation.
+          try { const p=getDbPool(); if(!p || !(await readDanceState(p)).config.liveEnabled) return; } catch { return; }
+        }
         if (event.type === "security.policy.updated") void recheck();
         let data = event.payload;
         if (event.type === "arena.cub.action" || event.type === "arena.sound.test") {

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref, type RefObject } from "react";
 import { CubStage, type CubMotion } from "./CubStage";
+import { DanceMotion } from './DanceMotion';
+import type { Routine } from '@/shared/cub/dance';
 import type { CubView } from "@/frontend/cub/director";
 import type { ArenaCubConfig } from "@/shared/cub/config";
 import { isMove, type CubAction } from "@/shared/cub/actions";
@@ -13,6 +15,8 @@ export interface CubPlayerHandle {
 }
 
 interface Props {
+  dance?: Routine | null;
+  onDanceStarted?: () => void;
   view: CubView;
   cfg: ArenaCubConfig;
   /** "viewport": fixed on the page (Live Arena). "box": inside a container (Admin preview). */
@@ -58,7 +62,7 @@ const translateX = (el: HTMLElement) => {
  * → settle) animated with the Web Animations API (transform only), with the leg cycle in CSS. A move
  * always ends at exactly x = 0; an interrupted move runs home from wherever it is.
  */
-export function CubPlayer({ view, cfg, frame, boxRef, motion, paused, particles, logo, testId = "arena-cub", onMoveAborted, handleRef }: Props) {
+export function CubPlayer({ view, cfg, frame, boxRef, motion, paused, particles, logo, testId = "arena-cub", onMoveAborted, handleRef, dance, onDanceStarted }: Props) {
   const [bounds, setBounds] = useState<Bounds | null>(null);
   const [move, setMove] = useState<MoveState>(null);
   const [returning, setReturning] = useState(false);
@@ -264,18 +268,18 @@ export function CubPlayer({ view, cfg, frame, boxRef, motion, paused, particles,
             transition: "transform 0.6s cubic-bezier(0.3, 1.3, 0.5, 1)",
           }}
         >
-          <CubStage
+          <DanceMotion routine={dance??null} reduced={motion==='reduced'} onStarted={onDanceStarted}><CubStage
             testId={testId}
-            sale={returning ? undefined : view.sale}
-            pose={pose}
+            sale={returning || dance ? undefined : view.sale}
+            pose={dance ? 'idle' : pose}
             act={returning ? null : view.act}
-            playKey={`${pose}-${returning ? "home" : view.playKey}`}
+            playKey={dance ? `dance-${dance}` : `${pose}-${returning ? "home" : view.playKey}`}
             size={home.boxW}
             motion={motion}
             paused={paused}
             amp={amp}
             durations={{ feed: cfg.feedingSec, bonus: cfg.bonusSec, act: Math.max(4, cfg.bubbleSec) }}
-            bubble={!returning && view.bubble ? { ...view.bubble, side, compact: bounds.w < 768 } : null}
+            bubble={!dance && !returning && view.bubble ? { ...view.bubble, side, compact: bounds.w < 768 } : null}
             particles={particles}
             logo={logo}
             move={pose === "run" ? (move?.phase ?? "prep") : null}
@@ -283,7 +287,7 @@ export function CubPlayer({ view, cfg, frame, boxRef, motion, paused, particles,
             cycle={move?.fast ? 0.28 : 0.42}
             hops={move?.hops}
             bubbleScale={bscale}
-          />
+          /></DanceMotion>
         </div>
       </div>
     </div>

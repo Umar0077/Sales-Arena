@@ -1,4 +1,5 @@
 "use client";
+import { interruptDanceAudio } from "@/frontend/cub/dance-priority";
 
 import { Howl, Howler } from "howler";
 import { TEAM_STINGERS, CHRISTMAS_TEAM_STINGERS, encodeWav, type TeamStinger } from "./synth";
@@ -42,6 +43,7 @@ export interface StingerPrefs {
 
 /** Returns what happened (for diagnostics and tests): "played" or why it stayed silent. */
 export function playTeamStinger(theme: CelebrationTheme, prefs: StingerPrefs): "played" | "muted" | "locked" | "unavailable" {
+  interruptDanceAudio();
   if (!prefs.soundEnabled || !prefs.saleCategory || !prefs.teamSaleSound) return "muted";
   const state = audioEngine.readiness();
   if (state === "locked") return "locked";
@@ -67,6 +69,7 @@ export function playTeamStingerWithCompletion(
   theme: CelebrationTheme,
   prefs: StingerPrefs,
 ): Promise<"played" | "muted" | "locked" | "unavailable"> {
+  interruptDanceAudio();
   if (!prefs.soundEnabled || !prefs.saleCategory || !prefs.teamSaleSound) return Promise.resolve("muted");
   const state = audioEngine.readiness();
   if (state === "locked") return Promise.resolve("locked");

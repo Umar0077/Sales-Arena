@@ -1,0 +1,19 @@
+{
+  "duration": 79.08,
+  "rate": 48000,
+  "channels": 2,
+  "selected": {
+    "offset": 12,
+    "rms": 0.12052238580388472,
+    "peak": 0.6228179931640625,
+    "min": 0.02201412151591177,
+    "variation": 0.13085715128837544
+  },
+  "gain": 1,
+  "sourceSha256": "17f51e815c3500ea40966d1ee29b78ffb3a0d6d1d3a574f67612eaa9c76217ba",
+  "clipSeconds": 5,
+  "clipBytes": 480044,
+  "fadeIn": 0.08,
+  "fadeOut": 0.35,
+  "license": "User-supplied; license certificate not supplied. Verify rights before public use."
+}

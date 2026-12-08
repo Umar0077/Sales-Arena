@@ -1,4 +1,5 @@
 "use client";
+import { interruptDanceAudio } from "@/frontend/cub/dance-priority";
 
 import { Howler } from "howler";
 import { audioEngine } from "./engine";
@@ -201,6 +202,7 @@ function start(c: AudioContext, id: CelebrationSoundId, key: string | undefined,
  * same key never plays twice. `allowed` comes from the existing sound switches (see celebrationSoundAllowed).
  */
 export function playCelebrationSound(id: CelebrationSoundId, opts: { allowed: boolean; key?: string }): CelebrationSoundResult {
+  interruptDanceAudio();
   const k = opts.key ? `${id}:${opts.key}` : null;
   if (k && played.includes(k)) {
     stats.duplicates++;

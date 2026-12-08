@@ -1,4 +1,5 @@
 "use client";
+import { interruptDanceAudio } from "@/frontend/cub/dance-priority";
 
 import { useSettingsStore } from "@/frontend/stores/settings-store";
 
@@ -310,6 +311,7 @@ function speakUtterance(
  * - Never blocks the celebration queue if TTS is unavailable, muted, or fails.
  */
 export function announceSaleVoice(opts: AnnounceSaleOptions): Promise<VoiceAnnounceResult> {
+  interruptDanceAudio();
   const s = useSettingsStore.getState();
   if (!opts.preview && s.voiceAnnouncerEnabled === false) {
     return Promise.resolve("disabled");

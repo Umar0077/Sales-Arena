@@ -15,6 +15,7 @@ import { useSpinFlowStore } from "@/frontend/stores/spin-flow-store";
 import { useBonusFlowStore } from "@/frontend/stores/bonus-flow-store";
 import { displayId } from "@/frontend/live/display-id";
 import { useReducedMotion } from "@/frontend/performance/reduced-motion";
+import { useMascotDance } from '@/frontend/cub/use-dance';
 
 /**
  * Arena Cub on the public Live Arena. A read-only consumer of business data:
@@ -60,6 +61,7 @@ export function ArenaCub() {
   const permission = useLiveStore((s) => s.cubPermission);
 
   const visible = permission === "on" && cubVisibleOn({ ...cfg, allowOnLiveArena: true }, mode, arenaEnabled) && spinStage === "idle";
+  const dance = useMascotDance(visible);
   const [view, setView] = useState<CubView | null>(null);
   const [hidden, setHidden] = useState(false);
   const directorRef = useRef<CubDirector | null>(null);
@@ -112,7 +114,7 @@ export function ArenaCub() {
     directorRef.current?.setVisible(visible);
     if (!visible) stopCubSound(); // hidden: no animation, reminders or sound
   }, [visible]);
-  useEffect(() => directorRef.current?.setBlocked(popupBusy), [popupBusy]);
+  useEffect(() => directorRef.current?.setBlocked(popupBusy || Boolean(dance.routine)), [popupBusy, dance.routine]);
 
   // Authoritative activity + mood ticker.
   useEffect(() => {
@@ -274,6 +276,8 @@ export function ArenaCub() {
 
   return (
     <CubPlayer
+      dance={dance.routine}
+      onDanceStarted={dance.started}
       view={view}
       cfg={cfg}
       frame="viewport"

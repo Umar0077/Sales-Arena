@@ -8,6 +8,8 @@ import type { CelebrationEvent, Sale, SpinResult } from "@/shared/types";
  * TV display in a second window.
  */
 export interface ArenaEventMap {
+  "dance:refresh": Record<string, never>;
+  "dance:command": import("@/shared/cub/dance").DanceCommand;
   "sale:recorded": { sale: Sale };
   "spin:unlocked": { agentId: string; available: number; reason?: "target" | "bonus"; periodSales?: number };
   /** Ask the Live Arena display to open the spin stage for an agent (admin → arena). */

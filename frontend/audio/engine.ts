@@ -1,4 +1,5 @@
 "use client";
+import { interruptDanceAudio } from "@/frontend/cub/dance-priority";
 
 import { Howl, Howler } from "howler";
 import type { SoundCategory } from "@/shared/types";
@@ -202,6 +203,7 @@ class AudioEngine {
   }
 
   play(cat: SoundCategory, opts: { rate?: number; volume?: number } = {}): void {
+  interruptDanceAudio();
     if (!this.ready && this.activated()) this.init();
     if (!this.allowed(cat)) {
       if (this.ready) this.diag.skippedMuted++;
@@ -233,6 +235,7 @@ class AudioEngine {
    * within a bounded duration if muted, locked, errored, or stalled).
    */
   playWithCompletion(cat: SoundCategory, opts: { rate?: number; volume?: number; maxWaitMs?: number } = {}): Promise<"played" | "skipped"> {
+  interruptDanceAudio();
     if (!this.ready && this.activated()) this.init();
     if (!this.allowed(cat)) {
       if (this.ready) this.diag.skippedMuted++;
@@ -257,7 +260,10 @@ class AudioEngine {
     if (LOUD.includes(cat)) this.duckUntil = now + 900;
     this.diag.plays++;
 
-    const rawDur = typeof howl.duration === "function" ? howl.duration(id) : 0;
+    // Howler's sprite metadata can still be loading on the first sale. Keep the existing
+    // completion fallback rather than throwing out of the popup's effect.
+    let rawDur = 0;
+    try { rawDur = typeof howl.duration === "function" ? howl.duration(id) : 0; } catch { /* use the existing fallback below */ }
     const expectedMs = Number.isFinite(rawDur) && rawDur > 0 ? Math.ceil((rawDur * 1000) / (opts.rate || 1)) + 160 : 1800;
     const maxWaitMs = Math.min(opts.maxWaitMs ?? 3500, Math.max(400, expectedMs));
 
@@ -308,6 +314,7 @@ class AudioEngine {
   }
 
   startLoop(): void {
+  interruptDanceAudio();
     if (!this.allowed("wheelMove") || this.loopId !== null) return;
     const howl = this.howls.wheelMove;
     if (!howl) return;

@@ -672,6 +672,10 @@ export function LiveApiSync() {
           });
 
           // Arena Cub: an admin action validated, audited and broadcast by the server.
+          eventSource.addEventListener("mascot.dance.config", () => arenaBus.emit("dance:refresh", {}, { broadcast: false }));
+          eventSource.addEventListener("mascot.dance.command", (e) => {
+            try { arenaBus.emit("dance:command", JSON.parse((e as MessageEvent).data), { broadcast: false }); } catch { /* invalid */ }
+          });
           eventSource.addEventListener("arena.cub.action", (e) => {
             try {
               arenaBus.emit("cub:command", JSON.parse((e as MessageEvent).data), { broadcast: false });

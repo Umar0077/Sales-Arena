@@ -1,0 +1,8 @@
+.mascot-dancing .cub-rig,.mascot-dancing .cub-arm,.mascot-dancing .cub-leg,.mascot-dancing .cub-body,.mascot-dancing .cub-head { animation:none !important; }
+.mascot-dancing .cub-leg-l { transform-origin:92px 222px; }
+.mascot-dancing .cub-leg-r { transform-origin:148px 222px; }
+.mascot-dancing .cub-thigh { opacity:1; }
+.mascot-dancing[data-low-motion="true"] .cub-arm-l { transform:rotate(-35deg); }
+.mascot-dancing[data-low-motion="true"] .cub-arm-r { transform:rotate(35deg); }
+.mascot-dancing .cub-eyes-happy { opacity:1; }
+.mascot-dancing .cub-eye { opacity:0; }

@@ -1,4 +1,6 @@
 export type ArenaBroadcastEventType =
+  | "mascot.dance.config"
+  | "mascot.dance.command"
   | "sale.validated"
   | "bonus.awarded"
   | "spin.unlocked"
