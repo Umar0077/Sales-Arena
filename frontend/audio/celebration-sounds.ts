@@ -58,6 +58,7 @@ let bus: GainNode | null = null;
 let watched: AudioContext | null = null;
 let everRunning = false;
 const played: string[] = [];
+const cancelledOwners: string[] = [];
 const PLAYED_MAX = 300;
 const stats = { played: 0, muted: 0, locked: 0, suspended: 0, duplicates: 0, unavailable: 0, stopped: 0, interrupted: 0, late: 0, maxScheduleMs: 0, maxWaitMs: 0 };
 
@@ -157,6 +158,7 @@ function note(id: CelebrationSoundId, key: string | undefined, result: string, e
 }
 
 function start(c: AudioContext, id: CelebrationSoundId, key: string | undefined, buffer: AudioBuffer, requestedAt: number) {
+  if (key && cancelledOwners.includes(key)) return;
   if (!bus) {
     bus = c.createGain();
     bus.connect((Howler as unknown as { masterGain: GainNode }).masterGain ?? c.destination); // master volume + mute
@@ -267,9 +269,10 @@ export function playCelebrationSound(id: CelebrationSoundId, opts: { allowed: bo
 }
 
 /** Fades out what is playing (all, or only the given sounds) over `fadeSec`: never an abrupt cut, never orphaned audio. */
-export function stopCelebrationSound(only?: CelebrationSoundId[], fadeSec = 0.12): void {
+export function stopCelebrationSound(only?: CelebrationSoundId[], fadeSec = 0.12, ownerKey?: string): void {
+  if (ownerKey) { cancelledOwners.push(ownerKey); if (cancelledOwners.length > 100) cancelledOwners.shift(); }
   const c = audioCtx();
-  const hit = voices.filter((v) => !only || only.includes(v.id));
+  const hit = voices.filter((v) => (!only || only.includes(v.id)) && (!ownerKey || v.key === ownerKey));
   if (!hit.length) return;
   voices = voices.filter((v) => !hit.includes(v)); // removed first, so the diagnostics see the real state
   for (const v of hit) {
@@ -294,6 +297,7 @@ export function celebrationSoundDiagnostics() {
 
 /** Test hook. */
 export function __resetCelebrationSounds(): void {
+  cancelledOwners.length = 0;
   played.length = 0;
   voices = [];
 }

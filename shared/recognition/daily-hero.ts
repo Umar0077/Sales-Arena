@@ -1,0 +1,53 @@
+export const HERO_EVENT = "arena.recognition.daily_hero";
+export const HERO_KEY = "recognition.daily_hero";
+export const HERO_WINDOW_MS = 10 * 60_000;
+export interface HeroConfig {
+  enabled: boolean;
+  enabledAt: string | null;
+  duration: number;
+  trumpet: boolean;
+  crown: boolean;
+  /** Earliest local time at which yesterday's calendar day is considered finalized. */
+  cutoff: string;
+}
+export const DEFAULT_HERO: HeroConfig = { enabled: false, enabledAt: null, duration: 16, trumpet: true, crown: true, cutoff: "00:00" };
+export interface HeroCandidate {
+  agentId: string; userCode: string; name: string; submitted: number; validated: number; credited: number;
+  emojiUrl: string | null;
+  /** Normalized opaque artwork bounds; immutable asset bytes are never modified. */
+  bounds: { x: number; y: number; width: number; height: number; aspect: number } | null;
+}
+export interface HeroSnapshot {
+  date: string; timezone: string; start: string; end: string; calculatedAt: string;
+  candidates: HeroCandidate[]; winner: HeroCandidate | null;
+  tieBreak: string; freshness: { upstreamFetchedAt: string; lastStoredSale: string | null };
+}
+export interface HeroEvent {
+  id: string; scheduledAt: string; expiresAt: string; snapshot: HeroSnapshot; config: HeroConfig;
+}
+export function shiftDate(date: string, days: number) {
+  return new Date(Date.parse(date + "T12:00:00Z") + days * 86400000).toISOString().slice(0, 10);
+}
+export function localDateTime(now: Date, timezone: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
+  const p = (type: string) => parts.find(v => v.type === type)!.value;
+  return { date: `${p("year")}-${p("month")}-${p("day")}`, time: `${p("hour")}:${p("minute")}` };
+}
+/** Karachi has no DST. Use its explicit offset after deriving its IANA calendar date. */
+export function heroOccurrence(now: Date): Date {
+  const date = localDateTime(now, "Asia/Karachi").date;
+  const today = new Date(date + "T05:50:00+05:00");
+  return today > now ? new Date(shiftDate(date, -1) + "T05:50:00+05:00") : today;
+}
+export function nextHeroOccurrence(now: Date): Date { return new Date(heroOccurrence(now).getTime() + 86400000); }
+export function heroReportingDate(scheduled: Date, timezone: string, cutoff: string): string {
+  const local = localDateTime(scheduled, timezone);
+  return shiftDate(local.date, local.time >= cutoff ? -1 : -2);
+}
+export function rankHeroes(candidates: HeroCandidate[]) {
+  // Existing Daily Arena priority: exact credits, submitted. Stable code resolves remaining ties.
+  return [...candidates].filter(c => c.validated > 0).sort((a, b) => b.credited - a.credited || b.submitted - a.submitted || (a.userCode < b.userCode ? -1 : a.userCode > b.userCode ? 1 : 0));
+}
+export function validHeroEvent(event: HeroEvent, now = Date.now()) {
+  return Boolean(event?.id?.startsWith("daily-hero:") && event.snapshot?.winner && event.config?.enabled && Date.parse(event.scheduledAt) <= now && Date.parse(event.expiresAt) > now);
+}

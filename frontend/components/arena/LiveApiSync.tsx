@@ -595,6 +595,9 @@ export function LiveApiSync() {
 
           // Weekly Top Performer ceremony (Admin-triggered, once per week on the server): into the existing
           // celebration queue, once per display (deduped by its id; never mirrored to other tabs, which have their own stream).
+          eventSource.addEventListener("arena.recognition.daily_hero", (e) => {
+            try { const hero = JSON.parse((e as MessageEvent).data); void import("@/frontend/recognition/daily-hero").then(m => m.receiveHero(hero)); } catch { /* malformed */ }
+          });
           eventSource.addEventListener("arena.recognition.weekly_top", (e) => {
             try {
               const p = JSON.parse((e as MessageEvent).data);

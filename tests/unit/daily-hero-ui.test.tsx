@@ -1,0 +1,70 @@
+// @vitest-environment jsdom
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { beforeEach, afterEach, it, expect, vi } from "vitest";
+import { CelebrationOverlay } from "@/frontend/components/celebrations/CelebrationOverlay";
+import { DailyHeroCelebration } from "@/frontend/components/celebrations/DailyHeroCelebration";
+import { receiveHero } from "@/frontend/recognition/daily-hero";
+import { DEFAULT_HERO, type HeroEvent } from "@/shared/recognition/daily-hero";
+import { useCelebrationStore } from "@/frontend/stores/celebration-store";
+import { useSpinFlowStore } from "@/frontend/stores/spin-flow-store";
+import { useBonusFlowStore } from "@/frontend/stores/bonus-flow-store";
+import { playCelebrationSound, stopCelebrationSound } from "@/frontend/audio/celebration-sounds";
+vi.mock("@/frontend/performance/reduced-motion", () => ({ useReducedMotion: () => true }));
+vi.mock("@/frontend/components/celebrations/ConfettiCanvas", () => ({ ConfettiCanvas: () => null }));
+vi.mock("@/frontend/audio/celebration-sounds", () => ({ playCelebrationSound: vi.fn(), stopCelebrationSound: vi.fn(), celebrationSoundAllowed: () => true }));
+const hero = (id: string): HeroEvent => ({ id: "daily-hero:" + id, config: { ...DEFAULT_HERO, enabled: true, duration: 10 }, scheduledAt: new Date(Date.now() - 1000).toISOString(), expiresAt: new Date(Date.now() + 600000).toISOString(), snapshot: { date: "2026-12-07", timezone: "America/New_York", start: "", end: "", calculatedAt: "", candidates: [], tieBreak: "", freshness: { upstreamFetchedAt: "", lastStoredSale: null }, winner: { name: "Mansoor Arshad", agentId: "MAN", userCode: "MAN", validated: 3, credited: 2, submitted: 3, emojiUrl: null, bounds: null } } });
+let el: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+beforeEach(() => {
+  vi.useFakeTimers(); vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}")));
+  localStorage.clear(); vi.clearAllMocks();
+  useCelebrationStore.getState().clear(); useCelebrationStore.setState({ paused: false });
+  useSpinFlowStore.setState({ stage: "idle" }); useBonusFlowStore.getState().clear();
+  el = document.createElement("div"); document.body.appendChild(el); root = createRoot(el);
+});
+afterEach(async () => { await act(async () => root.unmount()); el.remove(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+it("real UI renders raw counts, assigned emoji fallback and both themes without side effects in preview", async () => {
+  const h = hero("preview");
+  await act(async () => root.render(<DailyHeroCelebration hero={h} preview christmas />));
+  expect(el.textContent).toContain("Mansoor Arshad");
+  expect(el.querySelector('[data-testid="hero-validated"]')?.textContent).toBe("3");
+  expect(el.querySelector('[data-testid="hero-fallback"]')).not.toBeNull();
+  expect(el.querySelector('[data-testid="daily-hero-ceremony"]')?.getAttribute("data-christmas")).toBe("true");
+  expect(playCelebrationSound).not.toHaveBeenCalled(); expect(fetch).not.toHaveBeenCalled();
+  expect(useCelebrationStore.getState().current).toBeNull();
+});
+it("defers behind spin and bonus, renders once and plays the existing trumpet once across duplicate deliveries", async () => {
+  const h = hero("dedupe");
+  useSpinFlowStore.setState({ stage: "spin" }); receiveHero(h); receiveHero(h);
+  await act(async () => root.render(<CelebrationOverlay />));
+  expect(useCelebrationStore.getState().queue).toHaveLength(1); expect(playCelebrationSound).not.toHaveBeenCalled();
+  await act(async () => { useBonusFlowStore.setState({ exiting: true }); useSpinFlowStore.setState({ stage: "idle" }); });
+  expect(playCelebrationSound).not.toHaveBeenCalled();
+  await act(async () => useBonusFlowStore.setState({ exiting: false }));
+  expect(el.textContent).toContain("HERO OF THE DAY"); expect(playCelebrationSound).toHaveBeenCalledExactlyOnceWith("bonus", { allowed: true, key: h.id });
+  await act(async () => vi.advanceTimersByTimeAsync(10000));
+  await act(async () => receiveHero(h));
+  expect(useCelebrationStore.getState().current).toBeNull(); expect(useCelebrationStore.getState().queue).toHaveLength(0);
+  expect(playCelebrationSound).toHaveBeenCalledTimes(1);
+  const phases = vi.mocked(fetch).mock.calls.map(c => JSON.parse(c[1]?.body as string).phase);
+  expect(phases).toEqual(["started", "completed"]);
+});
+it("yields only its own trumpet to a newly arriving higher-priority flow", async () => {
+  const h = hero("interrupt"); receiveHero(h);
+  await act(async () => root.render(<CelebrationOverlay />));
+  await act(async () => useSpinFlowStore.setState({ stage: "spin" }));
+  expect(useCelebrationStore.getState().current).toBeNull();
+  expect(stopCelebrationSound).toHaveBeenCalledWith(["bonus"], .12, h.id);
+  expect(vi.mocked(fetch).mock.calls.map(c => JSON.parse(c[1]?.body as string).phase)).toContain("interrupted");
+});
+it("drops an expired queued ceremony silently; sales retain higher queue priority", async () => {
+  const h = hero("stale"); receiveHero(h);
+  const s = useCelebrationStore.getState();
+  s.enqueue({ ...s.queue[0], id: "sale-test", tier: "sale", hero: undefined });
+  expect(useCelebrationStore.getState().queue[0].tier).toBe("sale");
+  useCelebrationStore.setState({ queue: useCelebrationStore.getState().queue.filter(e => e.tier === "daily-hero") });
+  vi.advanceTimersByTime(600001);
+  await act(async () => root.render(<CelebrationOverlay />));
+  expect(useCelebrationStore.getState().current).toBeNull(); expect(playCelebrationSound).not.toHaveBeenCalled();
+});

@@ -1,6 +1,9 @@
 "use client";
 
 import { AgentEmoji } from "./AgentEmoji";
+import { DailyHeroCelebration } from "./DailyHeroCelebration";
+import { acknowledgeHero } from "@/frontend/recognition/daily-hero";
+import { validHeroEvent } from "@/shared/recognition/daily-hero";
 import { useEffect } from "react";
 import { noteShown } from "@/frontend/live/latency";
 import { motion, AnimatePresence } from "motion/react";
@@ -17,7 +20,7 @@ import { announceSaleVoice, cancelVoiceAnnouncement } from "@/frontend/audio/voi
 import { ConfettiCanvas } from "./ConfettiCanvas";
 import { WEEKLY_TOP_MS, WeeklyTopCelebration, useWeeklyTopMotion } from "./WeeklyTopCelebration";
 import { WeeklyTopTeamCelebration } from "./WeeklyTopTeamCelebration";
-import { celebrationSoundAllowed, playCelebrationSound } from "@/frontend/audio/celebration-sounds";
+import { celebrationSoundAllowed, playCelebrationSound, stopCelebrationSound } from "@/frontend/audio/celebration-sounds";
 import { TIERS, SALE_CELEBRATION_MAX_MS, saleCelebrationDurationMs } from "@/frontend/features/celebrations/tiers";
 import { 
   Sparkles, 
@@ -51,18 +54,30 @@ export function CelebrationOverlay({ previewEvent }: { previewEvent?: import("@/
   // Advance queue when current is null and queue has items
   useEffect(() => {
     if (previewEvent) return;
-    if ((queue[0]?.tier === "weekly-top" || queue[0]?.tier === "weekly-top-team") && (spinStage !== "idle" || bonusBusy)) return;
+    if ((queue[0]?.tier === "weekly-top" || queue[0]?.tier === "weekly-top-team" || queue[0]?.tier === "daily-hero") && (spinStage !== "idle" || bonusBusy)) return;
     if (!current && queue.length > 0 && !paused && !teamBusy) {
       const next = advance();
       if (next) {
         const meta = TIERS[next.tier] || TIERS.sale;
         // Play sound corresponding to the tier; standard sales sequence sound -> voice announcement in the active effect below.
-        if (next.tier === "weekly-top" || next.tier === "weekly-top-team") {
+        if (next.tier === "daily-hero") {
+          if (!next.hero || !validHeroEvent(next.hero)) { finishCurrent(); return; }
+          acknowledgeHero(next.id, "started");
+          if (next.hero.config.trumpet) playCelebrationSound("bonus", { allowed: celebrationSoundAllowed(meta.sound), key: next.id });
+        } else if (next.tier === "weekly-top" || next.tier === "weekly-top-team") {
           playCelebrationSound("bonus", { allowed: celebrationSoundAllowed(meta.sound), key: next.id });
         } else if (next.tier !== "sale") audioEngine.play(meta.sound);
       }
     }
   }, [current, queue, paused, advance, teamBusy, spinStage, bonusBusy, previewEvent]);
+
+  // A new higher-priority flow may arrive during the ceremony. Yield immediately; never stop its audio.
+  useEffect(() => {
+    if (previewEvent || current?.tier !== "daily-hero" || !(paused || teamBusy || bonusBusy || spinStage !== "idle")) return;
+    acknowledgeHero(current.id, "interrupted");
+    stopCelebrationSound(["bonus"], 0.12, current.id);
+    finishCurrent();
+  }, [current, paused, teamBusy, bonusBusy, spinStage, previewEvent, finishCurrent]);
 
   // A pause belongs to an open bonus popup or spin journey. If neither is open any more (an owner unmounted
   // before resuming), the pause is stale: release it so sale popups never wait for minutes.
@@ -84,7 +99,7 @@ export function CelebrationOverlay({ previewEvent }: { previewEvent?: import("@/
     const meta = TIERS[current.tier] || TIERS.sale;
     const isStandardSale = current.tier === "sale";
     const baseDurationMs =
-      current.tier === "weekly-top" || current.tier === "weekly-top-team"
+      current.tier === "daily-hero" ? (current.hero?.config.duration ?? 16) * 1000 : current.tier === "weekly-top" || current.tier === "weekly-top-team"
         ? WEEKLY_TOP_MS[weeklyTopMotion]
         : isStandardSale
         ? saleCelebrationDurationMs(settings.celebrationDuration)
@@ -92,6 +107,7 @@ export function CelebrationOverlay({ previewEvent }: { previewEvent?: import("@/
 
     if (!isStandardSale) {
       const timer = setTimeout(() => {
+        if (current.tier === "daily-hero") acknowledgeHero(current.id, "completed");
         finishCurrent();
       }, baseDurationMs);
       return () => clearTimeout(timer);
@@ -127,6 +143,7 @@ export function CelebrationOverlay({ previewEvent }: { previewEvent?: import("@/
   }, [current, paused, settings.celebrationDuration, finishCurrent]);
 
   if (!current) return null;
+  if (current.tier === "daily-hero") return current.hero ? <DailyHeroCelebration key={current.id} hero={current.hero} /> : null;
   if (current.tier === "weekly-top") return <WeeklyTopCelebration key={current.id} event={current} motion={weeklyTopMotion} />;
   if (current.tier === "weekly-top-team") return <WeeklyTopTeamCelebration key={current.id} event={current} motion={weeklyTopMotion} />;
 

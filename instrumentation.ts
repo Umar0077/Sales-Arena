@@ -9,6 +9,10 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  if (process.env.DATABASE_URL && process.env.NEXT_PHASE !== "phase-production-build" && (process.env.NODE_ENV === "production" || process.env.DAILY_HERO_SCHEDULER === "true") && process.env.DAILY_HERO_SCHEDULER !== "false") {
+    const { startDailyHeroScheduler } = await import("./backend/recognition/daily-hero-scheduler");
+    startDailyHeroScheduler();
+  }
   const flag = process.env.SALES_ARENA_SYNC_ENABLED;
   const enabled = flag === "true" || (flag !== "false" && process.env.NODE_ENV === "production");
   if (!enabled || !process.env.DATABASE_URL || !process.env.SALES_ARENA_API_TOKEN) return;

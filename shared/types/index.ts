@@ -140,6 +140,7 @@ export interface SpinResult {
 }
 
 export type CelebrationTier =
+  | "daily-hero"
   | "sale"
   | "milestone"
   | "spin-unlocked"
@@ -159,6 +160,7 @@ export interface CelebrationTeamMember {
 }
 
 export interface CelebrationEvent {
+  hero?: import("@/shared/recognition/daily-hero").HeroEvent;
   id: ID;
   tier: CelebrationTier;
   headline: string;

@@ -1,4 +1,5 @@
 export type ArenaBroadcastEventType =
+  | "arena.recognition.daily_hero"
   | "mascot.dance.config"
   | "mascot.dance.command"
   | "sale.validated"

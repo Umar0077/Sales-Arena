@@ -1,0 +1,28 @@
+.daily-hero{position:fixed;inset:0;z-index:55;overflow:hidden;display:grid;place-items:center;color:#fff4d8;background:radial-gradient(ellipse at 50% 30%,#30234b 0,#0d1128 45%,#040713 100%);font-family:var(--font-heading),sans-serif;animation:hero-ceremony var(--hero-duration) linear both}
+.daily-hero[data-christmas=true]{background:radial-gradient(ellipse at 50% 30%,#195442,#17211f 40%,#260b18 100%)}
+.hero-halo{position:absolute;width:65vmin;height:65vmin;border-radius:50%;top:14%;background:radial-gradient(circle,#ffdc771c,transparent 65%);box-shadow:0 0 150px #e5b94916;border:1px solid #f9d98722}
+.hero-content{position:relative;text-align:center;width:94%;max-width:180vh}
+.hero-eyebrow{font-size:clamp(10px,1.2vh,28px);letter-spacing:.38em;color:#e5c481;margin:0 0 1.4vh}
+.daily-hero h1{font-size:clamp(28px,6.6vh,150px);line-height:1.1;letter-spacing:.06em;font-weight:900;margin:0;background:linear-gradient(#fff9d9,#f4cc76 65%,#c58c2c);background-clip:text;color:transparent;filter:drop-shadow(0 4px 18px #c58c2c33);animation:hero-title 1s 4s both}
+.hero-subtitle{font-size:clamp(14px,2.3vh,55px);letter-spacing:.22em;text-transform:uppercase;color:#d4c7b1;margin:1.3vh 0}
+.hero-stage{height:43vh;position:relative;margin:1vh auto 0;width:min(82vw,105vh)}
+.hero-portrait{position:absolute;width:43vh;height:43vh;left:50%;transform:translateX(-50%)}
+.hero-emoji{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 16px 28px #0008)}
+.hero-presenter{position:absolute;bottom:0;left:0;width:29vh;height:32vh;animation:hero-presenter 1.5s both}
+.hero-presenter .cub-arm-r{animation:hero-offer 5.5s ease-in-out both}.hero-presenter .cub-head{animation:hero-nod 5.5s ease-in-out both}
+.hero-crown{position:absolute;z-index:2;transform:translate(-50%,-88%);filter:drop-shadow(0 5px 15px #e9bb4e88);animation:hero-crown 5s cubic-bezier(.22,.7,.2,1) both}.hero-crown svg{display:block;width:100%;overflow:visible}
+.hero-fallback{position:absolute;inset:12%;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;background:linear-gradient(135deg,#755c29,#211d23);border:2px solid #edc975;font-size:7vh;font-weight:800}.hero-fallback svg{width:25%;height:25%;color:#ffda83}
+.hero-portrait:has(.hero-fallback) .hero-crown{left:50%!important;top:14%!important;width:30%!important}
+.daily-hero h2{font-size:clamp(24px,4.8vh,108px);line-height:1.2;font-weight:800;margin:1.1vh 0 1.5vh;color:#fff9e9}
+.hero-stats{display:flex;justify-content:center;gap:6vh;animation:hero-title .8s 4.4s both}.hero-stats>div{min-width:20vh;padding:.8vh 3vh 1.3vh;border-top:1px solid #e4bf7044;border-bottom:1px solid #e4bf7044}.hero-stats span{display:block;text-transform:uppercase;letter-spacing:.15em;font-size:clamp(11px,1.5vh,35px);color:#d5c5aa}.hero-stats strong{display:block;font-size:clamp(30px,5vh,110px);font-variant-numeric:tabular-nums;line-height:1.2;color:#ffe4a2}
+.hero-date{margin:2vh 0 0;font-size:clamp(10px,1.4vh,32px);color:#b4b0b4}.hero-date span{margin:0 1em;color:#e5c481}
+.hero-sparkles{position:absolute;inset:-8%;pointer-events:none}.hero-sparkles i{position:absolute;left:calc(8% + mod(var(--i),4)*26%);top:calc(6% + mod(var(--i),3)*25%);font-style:normal;color:#ffeab1;font-size:2vh;animation:hero-spark 2s calc(4s + var(--i)*.07s) both}
+@keyframes hero-ceremony{0%{opacity:0}5%,93%{opacity:1}100%{opacity:0}}
+@keyframes hero-title{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes hero-presenter{from{opacity:0;transform:translateX(-8vh)}to{opacity:1;transform:none}}
+@keyframes hero-offer{0%,15%{transform:rotate(0)}35%,60%{transform:rotate(-78deg)}85%,100%{transform:rotate(-12deg)}}
+@keyframes hero-nod{0%,20%{transform:rotate(0)}40%,60%{transform:rotate(-7deg)}100%{transform:rotate(0)}}
+@keyframes hero-crown{0%,15%{opacity:0;transform:translate(-28vh,23vh) scale(.6) rotate(-15deg)}25%,38%{opacity:1;transform:translate(-26vh,12vh) scale(.8) rotate(-10deg)}73%{transform:translate(-50%,-140%) scale(1.1) rotate(3deg)}100%{opacity:1;transform:translate(-50%,-88%)}}
+@keyframes hero-spark{0%,100%{opacity:0;transform:scale(.3)}30%,60%{opacity:1;transform:scale(1.2)}}
+.daily-hero[data-reduced=true] *,.daily-hero[data-crown=false] .hero-presenter *{animation:none!important}.daily-hero[data-reduced=true] .hero-crown{transform:translate(-50%,-88%)}
+@media(max-aspect-ratio:1/1){.hero-presenter{left:-3vw;width:23vh}.hero-stats{gap:1vh}.hero-stats>div{min-width:0;padding:1vh 2vh}.hero-date{letter-spacing:0}}

@@ -1,6 +1,7 @@
 "use client";
 
 import { AgentEmojiSettings } from "@/frontend/components/admin/celebrations/AgentEmojiSettings";
+import { DailyHeroSettings } from "@/frontend/components/admin/celebrations/DailyHeroSettings";
 import { saveSettings } from "@/frontend/admin/global-settings";
 import { useSettingsStore, fillTemplate } from "@/frontend/stores/settings-store";
 import { Section, Toggle, Range, Choice, TextField } from "@/frontend/components/admin/ui";
@@ -73,6 +74,7 @@ export default function CelebrationSettingsPage() {
       </Section>
 
       <AgentEmojiSettings />
+      <DailyHeroSettings />
       <WeeklyTopPerformerSettings />
       <WeeklyTopTeamSettings />
 

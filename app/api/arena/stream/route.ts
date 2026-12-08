@@ -6,6 +6,8 @@ import { deniedResponse, evaluateAccess } from "@/backend/security/enforce";
 import { resolveDeviceId } from "@/backend/auth/arena-device";
 import { getDbPool } from "@/database/client";
 import { readDanceState } from "@/backend/cub/dance";
+import { activeHero } from "@/backend/recognition/daily-hero";
+import { HERO_EVENT } from "@/shared/recognition/daily-hero";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +35,16 @@ export async function GET(req: NextRequest) {
 
   const stream = new ReadableStream({
     start(controller) {
+      const sendHero = async () => {
+        if (revoked) return;
+        try {
+          const pool = getDbPool();
+          const hero = pool ? await activeHero(pool) : null;
+          if (!hero || revoked) return;
+          if (deviceId && (await pool!.query("SELECT 1 FROM daily_hero_acks WHERE ceremony_id=$1 AND display_id=$2 AND phase IN ('started','completed') LIMIT 1", [hero.id, deviceId])).rowCount) return;
+          controller.enqueue(encoder.encode(`event: ${HERO_EVENT}\ndata: ${JSON.stringify(hero)}\n\n`));
+        } catch { /* Fail closed before migration, after expiry, or on disconnect. */ }
+      };
       const recheck = async () => {
         if (revoked) return;
         const a = await evaluateAccess("/api/arena/stream", reqHeaders).catch(() => null);
@@ -60,6 +72,7 @@ export async function GET(req: NextRequest) {
 
       // Subscribe to internal real-time broadcaster
       unsubscribe = arenaBroadcaster.subscribe(async (event) => {
+        if (event.type === HERO_EVENT) { await sendHero(); return; }
         if (event.type === "mascot.dance.command" && (event.payload as {action?:string}).action !== "stop") {
           // Fail closed at delivery, too: queued/relayed play commands cannot bypass deactivation.
           try { const p=getDbPool(); if(!p || !(await readDanceState(p)).config.liveEnabled) return; } catch { return; }
@@ -80,10 +93,12 @@ export async function GET(req: NextRequest) {
           // Client disconnected
         }
       });
+      void sendHero(); // Durable recovery for a fresh connection inside the delivery window only.
 
       // Keep-alive heartbeat ping every 15 seconds
       pingInterval = setInterval(() => {
         void recheck(); // also covers rule expiry and changes made by another process
+        void sendHero(); // Reuses existing heartbeat; repairs missed NOTIFY without a new browser poll.
         try {
           controller.enqueue(encoder.encode(": ping\n\n"));
         } catch {
