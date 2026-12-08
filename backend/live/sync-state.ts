@@ -41,7 +41,7 @@ const box = (g[KEY] ??= { memo: null });
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : "");
 
 async function read(pool: Pool): Promise<SyncState> {
-  const [sales, recent, awards, programs, settings, catalog, teams] = await Promise.all([
+  const [sales, recent, awards, programs, settings, catalog, teams, teamTargets] = await Promise.all([
     // validated_at bounds the scan to the index (the monthly screen is the oldest live view).
     pool.query(
       `SELECT COUNT(*)::int n, COUNT(*) FILTER (WHERE status = 'validated')::int v, MAX(first_seen_at) last
@@ -72,6 +72,8 @@ async function read(pool: Pool): Promise<SyncState> {
       )
       .then((r) => String(r.rows[0]?.fp ?? ""))
       .catch(() => ""),
+    pool.query(`SELECT COALESCE(MAX(id),0)::text AS revision FROM team_sales_targets`)
+      .then(r => String(r.rows[0]?.revision ?? "0")).catch(() => "0"),
   ]);
   const rev = (k: string) => Number(settings.rows.find((r) => r.key === k)?.rev) || 0;
   // Same team attribution as the live sale event (one query, only when there are recent sales; a failure only
@@ -92,7 +94,7 @@ async function read(pool: Pool): Promise<SyncState> {
       screen: rev("arena.screen.current"),
       display: rev("display.performance_mode"),
       catalog,
-      teams,
+      teams: `${teams}:targets:${teamTargets}`,
     },
     recentSales: recent.rows.map((r, i) => ({
       caseId: r.case_id,

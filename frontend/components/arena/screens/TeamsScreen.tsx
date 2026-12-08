@@ -1,4 +1,5 @@
 "use client";
+import { TeamTargetProgress } from "@/frontend/components/arena/teams/TeamTargetProgress";
 
 import { useArenaTheme } from "@/frontend/theme/arena-theme";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -549,6 +550,7 @@ function TeamCard({
 
         {/* Metrics: identical structure on every card (beside the crest on hero cards) */}
         {!hero && metrics}
+        <TeamTargetProgress rawValidated={team.rawValidated} target={team.target} color={accent} animate={animate} />
       </div>
     </section>
   );

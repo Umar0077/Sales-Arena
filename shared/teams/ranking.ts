@@ -8,6 +8,7 @@
  */
 
 import { addCredits } from "@/shared/sales/weighting";
+import type { TeamTarget } from "./targets";
 
 export type Designation = "senior" | "junior";
 
@@ -43,6 +44,8 @@ export interface TeamInput {
 }
 
 export interface RankedTeam extends Omit<TeamInput, "members"> {
+  /** Effective team target; separate from credited performance and financial rules. */
+  target?: Pick<TeamTarget, "id" | "teamId" | "periodType" | "target" | "enabled" | "effectiveFrom"> | null;
   /** Unique validated transactions attributed by membership on the sale date. */
   rawValidated?: number;
   rank: number;

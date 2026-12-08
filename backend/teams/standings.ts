@@ -1,3 +1,5 @@
+import { teamValidatedCounts } from "./validated-counts";
+import { readTeamTargets } from "@/backend/targets/team-store";
 import { creditClosers, creditedMetrics } from "@/backend/sales/credited-metrics";
 import type { Pool } from "pg";
 import { getSafeQuoteClient } from "../safequote/client";
@@ -164,19 +166,7 @@ export async function computeStandings(
   // Count unique validated transactions independently of credited rankings and upstream closer rows.
   // EXISTS attributes a case once per team on the sale's business date, even if membership rows transferred inside the period.
   const [actual, memberActual] = await Promise.all([
-    pool.query(
-      `SELECT t.id, COUNT(DISTINCT s.case_id)::int AS raw
-         FROM teams t JOIN validated_sales s ON s.status = 'validated'
-          AND s.validated_at >= ($1::date::timestamp AT TIME ZONE $3)
-          AND s.validated_at < (($2::date + 1)::timestamp AT TIME ZONE $3)
-          AND EXISTS (
-            SELECT 1 FROM team_memberships m WHERE m.team_id = t.id AND m.user_code = s.user_code
-             AND m.effective_from <= (s.validated_at AT TIME ZONE $3)::date
-             AND (m.effective_to IS NULL OR m.effective_to > (s.validated_at AT TIME ZONE $3)::date)
-          )
-        WHERE t.slug IS NOT NULL AND t.active GROUP BY t.id`,
-      [range.from, range.to, clock.timezone],
-    ),
+    teamValidatedCounts(pool, range.from, range.to, clock.timezone),
     pool.query(
       `SELECT m.team_id, UPPER(TRIM(s.user_code)) AS user_code, COUNT(DISTINCT s.case_id)::int AS raw
          FROM team_memberships m
@@ -190,7 +180,8 @@ export async function computeStandings(
       [range.from, range.to, clock.timezone],
     ),
   ]);
-  const rawByTeam = new Map((actual?.rows ?? []).map((r) => [r.id, Number(r.raw)]));
+  const rawByTeam = actual;
+  const targets = await readTeamTargets(pool, period, range.to);
   const rawByMember = new Map((memberActual?.rows ?? []).map((r) => [`${r.team_id}|${r.user_code}`, Number(r.raw)]));
   const useDbRaw = !opts.closers || rawByTeam.size > 0;
   const baseRanked = rankTeams(inputs).map((t) => ({
@@ -209,7 +200,11 @@ export async function computeStandings(
     from: range.from,
     to: range.to,
     label: range.detailedLabel,
-    teams,
+    teams: teams.map(t => {
+      const target = targets.get(t.id);
+      return { ...t, target: target ? { id: target.id, teamId: target.teamId, periodType: target.periodType,
+        target: target.target, enabled: target.enabled, effectiveFrom: target.effectiveFrom } : null };
+    }),
     top: topPerformers(teams, 3),
     leaderTeamId: leaderOf(teams),
     attribution: "Each business day's figures count for the team the agent belonged to on that day (submitted leads, raw validated sales, credited sales and credited close rate).",

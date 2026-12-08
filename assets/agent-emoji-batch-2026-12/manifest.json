@@ -1,0 +1,30 @@
+{
+  "verifiedAt": "2026-12-08T15:07:37.450Z",
+  "identitySource": "SafeQuote authenticated GET /closers (read-only)",
+  "entries": [
+    {
+      "name": "Mahnoor Ali",
+      "userCode": "CLS-3A2FDE6B",
+      "file": "Mahnoor Ali.png",
+      "sha256": "e63164c230a2f0ca45c5593633ddc9e6bf909292a1a027f3d861562333d3b1e3"
+    },
+    {
+      "name": "Muhammad Saad",
+      "userCode": "CLS-A4B0606A",
+      "file": "Muhammad Saad.png",
+      "sha256": "653639ff104eb978a70b4a37e82c21e5ec52575f19ab395f84db3b6e5ce6bb87"
+    },
+    {
+      "name": "Muzamil Ali",
+      "userCode": "CLS-021EDED4",
+      "file": "Muzamil Ali.png",
+      "sha256": "84450dfeaf7fa56d1211082baf1090adcfaf15d29e6672870b5678e496d6e56e"
+    },
+    {
+      "name": "Zeeshan Habib",
+      "userCode": "CLS-7F8BE119",
+      "file": "Zeeshan Habib.png",
+      "sha256": "2c9873a0e43e4a68a64348a7212fd8eecf22e3a3800a9f953a92ae7c5856a3b6"
+    }
+  ]
+}

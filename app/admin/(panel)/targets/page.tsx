@@ -8,6 +8,7 @@ import { useSettingsStore } from "@/frontend/stores/settings-store";
 import { periodInfo } from "@/shared/time/business";
 import { targetProgress, formatPercent, periodStartFor, periodEndFor, type TargetPeriod } from "@/shared/live/targets";
 import { cn } from "@/shared/utils";
+import { TeamTargets } from "@/frontend/components/admin/teams/TeamTargets";
 
 interface StoredTarget {
   periodType: TargetPeriod;
@@ -128,6 +129,7 @@ export default function TargetManagementPage() {
         </p>
       </div>
 
+      <TeamTargets />
       <section className="rounded-2xl border border-white/[0.07] bg-[#0D1426]/70 p-5 space-y-5">
         <div className="flex flex-wrap items-end gap-4">
           <div>

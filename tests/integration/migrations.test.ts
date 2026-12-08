@@ -114,7 +114,7 @@ describe("migrations", () => {
     await p.query(`INSERT INTO spin_results (id, user_code, agent_id, reward_title, reward_color, reward_icon, status, mode) VALUES ('sr_rep', 'REP1', 'agt_rep', 'Gift Card', '#FFC857', 'gift', 'completed', 'server')`);
 
     const res = await runMigrations(p);
-    expect(res.applied).toEqual(["012_spin_campaign_and_expire", "013_spin_claim_lock"]);
+    expect(res.applied).toEqual(MIGRATIONS.slice(11).map(m => m.version));
     expect((await p.query(`SELECT available, manual_earned, expired, claimed_by, claimed_at FROM spin_credits WHERE user_code = 'REP1'`)).rows[0]).toEqual({
       available: 5,
       manual_earned: 5,
