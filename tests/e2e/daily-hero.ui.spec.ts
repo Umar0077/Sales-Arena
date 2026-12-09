@@ -58,6 +58,11 @@ test('live empty → first sale → overtaking via shared stream/fallback; histo
   page.on('response',r=>{if(r.status()>=500)errors.push(`HTTP ${r.status()} ${new URL(r.url()).pathname}`);});
   const section=page.getByTestId('daily-hero-settings'),outcome=page.getByTestId('hero-calculation-outcome');
   await expect(outcome).toHaveText('No Top Scorer Yet — Waiting for First Validated Sale');
+  await expect(page.getByTestId('hero-header-cutoff')).toHaveText('05:50 AM Asia/Karachi');
+  await expect(page.getByTestId('hero-diagnostics-cutoff')).toHaveText('05:50 AM Asia/Karachi');
+  const timing=await(await page.request.get('/api/admin/celebrations/daily-hero')).json();
+  expect(timing.currentSession.end).toBe('2026-12-10T00:50:00.000Z');
+  expect(timing.nextRun).toBe(timing.currentSession.end);expect(timing.config.enabled).toBe(false);
   await expect(section).toContainText('Saved automatic setting: OFF');await expect(section).toContainText('Confirmed official session start: 18:00 Asia/Karachi');await expect(section).toContainText('Official shift end: 06:00 PKT');
   await add(page,'night-a','HERO-MAN','Corebridge Financial');await section.getByRole('button',{name:'Refresh Live Ranking',exact:true}).click();await expect(outcome).toHaveText('Mansoor Arshad');
   await expect(section).toContainText('0.5 credits');await expect(section).toContainText('Submitted: Unavailable');

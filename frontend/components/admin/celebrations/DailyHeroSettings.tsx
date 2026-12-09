@@ -13,6 +13,7 @@ import { playCelebrationSound, stopCelebrationSound } from "@/frontend/audio/cel
 type Diagnostics=Awaited<ReturnType<typeof heroDiagnostics>>;
 const endpoint="/api/admin/celebrations/daily-hero";
 const when=(value:string|null|undefined)=>value?new Date(value).toLocaleString("en-GB",{timeZone:"Asia/Karachi",hour12:false})+" PKT":"None";
+const cutoffTime=(value:string|null|undefined)=>value?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Karachi",hour:"2-digit",minute:"2-digit",hour12:true}).format(new Date(value)).toUpperCase()+" Asia/Karachi":"None";
 export function DailyHeroSettings(){
   const [state,setState]=useState<Diagnostics|null>(null),[config,setConfig]=useState<HeroConfig>(DEFAULT_HERO);
   const [selectedDate,setSelectedDate]=useState(""),[loadedSelection,setLoadedSelection]=useState<string|null>(null);
@@ -62,7 +63,7 @@ export function DailyHeroSettings(){
       <div className="space-y-3 rounded-xl border border-gold/25 bg-gold/[0.04] p-5">
         <h3 className="text-xl font-bold" data-testid="hero-current-session">{state?.currentSession?.label??"No active night session"}</h3>
         <p>Pakistan now: {state?when(new Date(serverClock).toISOString()):"Loading"} · {state?.currentSession?"Closes in":"Next ceremony in"} {countdown}</p>
-        <p>Current start: {when(state?.currentSession?.start)} · cutoff: {when(state?.currentSession?.end)}</p>
+        <p>Current start: {when(state?.currentSession?.start)} · cutoff: <span data-testid="hero-header-cutoff">{cutoffTime(state?.currentSession?.end)}</span></p>
         <div className="flex flex-wrap gap-3"><GhostButton disabled={busy} onClick={()=>{choose("");void refresh();}}>Refresh Live Ranking</GhostButton><label>Historical session starting date <input aria-label="Historical session starting date" type="date" max={state?.latestPreviewDate} value={selectedDate} onChange={e=>choose(e.target.value)} className="ml-2 rounded bg-surface px-3 py-2"/></label><GhostButton disabled={busy||!selectedDate} onClick={()=>void refresh()}>Load Session Preview</GhostButton></div>
         <p>{selectedDate?`Historical selection: ${selectedDate}`:"Current-session live view"} · Loaded session: {calculation?.date??"None"}</p>
         <h3 className="text-2xl font-bold" data-testid="hero-calculation-outcome">{error||state?.calculationError?"Winner verification blocked":loadedSelection!==selectedDate?"Load selected session":calculation?.winner?.name??(inspection?.outcome==="excluded"?"Sales exist — excluded by eligibility rules":state?.currentSession||selectedDate?"No Top Scorer Yet — Waiting for First Validated Sale":"No active night session")}</h3>
@@ -74,6 +75,7 @@ export function DailyHeroSettings(){
       </div>
       <div className="overflow-auto"><table className="w-full text-left"><caption className="text-left">{error||state?.calculationError?"Observed credits — winner verification blocked":"Eligible session ranking"}</caption><thead><tr><th>Agent / user_code</th><th>Credits</th><th>Validated</th><th>Submitted</th></tr></thead><tbody>{calculation?.candidates.map(c=><tr key={c.agentId}><td>{c.name} / {c.userCode}</td><td>{c.credited}</td><td>{c.validated}</td><td>Unavailable</td></tr>)}</tbody></table></div>
       <details open className="space-y-2 rounded-xl border border-white/10 p-4"><summary>Session diagnostics</summary>
+        <p>Current-session cutoff: <span data-testid="hero-diagnostics-cutoff">{cutoffTime(state?.currentSession?.end)}</span></p>
         <p>Saved automatic setting: {state?.config.enabled?"ON":"OFF"} · stream: {stream} · scheduler: {state?.status}</p>
         <p>Last successful refresh: {when(state?.now)} · source fetched: {when(inspection?.sourceFetchedAt)} · last stored validation: {when(calculation?.freshness.lastStoredSale)}</p>
         <p>Validation interval: [{calculation?.start??"None"}, {calculation?.end??"None"}) · snapshot as of {when(calculation?.calculatedAt)}</p>
