@@ -1,8 +1,20 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_HERO, heroOccurrence, nextHeroOccurrence, heroReportingDate, rankHeroes, validHeroEvent, type HeroCandidate } from "@/shared/recognition/daily-hero";
+import { DEFAULT_HERO, heroOccurrence, nextHeroOccurrence, heroReportingDate, rankHeroes, validHeroEvent, validHeroDate, type HeroCandidate } from "@/shared/recognition/daily-hero";
 import { heroCrownAnchor } from "@/frontend/components/celebrations/DailyHeroCelebration";
 const candidate = (userCode: string, credited: number, submitted = 5): HeroCandidate => ({ userCode, agentId: userCode, name: userCode, credited, submitted, validated: 3, emojiUrl: null, bounds: null });
 describe("Daily Hero calendar and ranking", () => {
+  it("explains Dec 9 04:34 PKT: previous occurrence reports Dec 6, next reports Dec 7, latest completed preview is Dec 7", () => {
+    const now = new Date("2026-12-09T04:34:00+05:00");
+    expect(heroReportingDate(heroOccurrence(now), "America/New_York", "00:00")).toBe("2026-12-06");
+    expect(heroReportingDate(nextHeroOccurrence(now), "America/New_York", "00:00")).toBe("2026-12-07");
+    expect(heroReportingDate(now, "America/New_York", "00:00")).toBe("2026-12-07");
+  });
+  it("validates actual calendar dates and honors before/at the configured cutoff", () => {
+    for (const date of ["2026-02-30", "2026-13-01", "invalid", "2026-12-07T00:00Z"]) expect(validHeroDate(date)).toBe(false);
+    expect(validHeroDate("2026-12-07")).toBe(true);
+    expect(heroReportingDate(new Date("2026-12-09T00:59Z"), "America/New_York", "20:00")).toBe("2026-12-06");
+    expect(heroReportingDate(new Date("2026-12-09T01:00Z"), "America/New_York", "20:00")).toBe("2026-12-07");
+  });
   it("defaults disabled and schedules precisely 05:50 PKT, daily", () => {
     expect(DEFAULT_HERO.enabled).toBe(false);
     const before = new Date("2026-12-09T00:49:59.999Z");

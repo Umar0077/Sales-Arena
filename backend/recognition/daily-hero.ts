@@ -1,11 +1,12 @@
 import type { Pool, PoolClient } from "pg";
-import sharp from "sharp";
-import { getSafeQuoteClient } from "../safequote/client";
 import { calendarFrom, readArenaConfig } from "../settings/arena-config";
-import { sqlCarrierWeight } from "@/shared/sales/weighting";
 import { arenaBroadcaster } from "../events/broadcaster";
 import { writeAudit } from "../auth/guard";
-import { DEFAULT_HERO, HERO_KEY, HERO_EVENT, HERO_WINDOW_MS, heroOccurrence, heroReportingDate, nextHeroOccurrence, rankHeroes, type HeroConfig, type HeroSnapshot, type HeroCandidate, type HeroEvent } from "@/shared/recognition/daily-hero";
+import { DEFAULT_HERO, HERO_KEY, HERO_EVENT, HERO_WINDOW_MS, heroOccurrence, heroReportingDate, nextHeroOccurrence, type HeroConfig, type HeroSnapshot, type HeroEvent } from "@/shared/recognition/daily-hero";
+
+import { inspectHeroDate, heroInterval, type HeroClosers } from "./hero-calculation";
+export { artworkBounds } from "./hero-calculation";
+export type { HeroClosers } from "./hero-calculation";
 
 type Db = Pool | PoolClient;
 export async function readHeroConfig(db: Db): Promise<HeroConfig> {
@@ -33,69 +34,12 @@ export async function saveHeroConfig(pool: Pool, input: unknown, adminId: string
     return config;
   } catch (e) { await db.query("ROLLBACK"); throw e; } finally { db.release(); }
 }
-export type HeroClosers = (date: string) => Promise<Array<{ userCode: string; name: string; submitted: number; validated?: number }>>;
-const fetchClosers: HeroClosers = async date => (await getSafeQuoteClient().getClosers({ from: date, to: date }, true)).closers;
-
-export async function artworkBounds(content: Buffer): Promise<HeroCandidate["bounds"]> {
-  const { data, info } = await sharp(content).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  let left = info.width, top = info.height, right = -1, bottom = -1;
-  for (let y = 0; y < info.height; y++) for (let x = 0; x < info.width; x++) {
-    if (data[(y * info.width + x) * 4 + 3] > 32) { left = Math.min(left, x); top = Math.min(top, y); right = Math.max(right, x); bottom = Math.max(bottom, y); }
-  }
-  return right < 0 ? null : { x: left / info.width, y: top / info.height, width: (right - left + 1) / info.width, height: (bottom - top + 1) / info.height, aspect: info.width / info.height };
-}
-/** Read-only, date-filtered upstream submissions; DB validations and registered stable identities. */
+/** Scheduler calculation remains tied to its actual occurrence, never to an Admin preview selection. */
 export async function calculateHero(pool: Pool, scheduled: Date, config: HeroConfig, opts: { db?: Db; closers?: HeroClosers; now?: Date } = {}): Promise<HeroSnapshot> {
-  const db = opts.db ?? pool;
-  const settings = (await readArenaConfig(pool)).values;
-  const { timezone } = calendarFrom(settings);
-  const date = heroReportingDate(scheduled, timezone, config.cutoff);
-  const interval = (await db.query("SELECT $1::date::timestamp AT TIME ZONE $2 AS start, ($1::date+1)::timestamp AT TIME ZONE $2 AS end", [date, timezone])).rows[0];
-  const upstream = await (opts.closers ?? fetchClosers)(date);
-  const identities = new Map<string, { name: string; submitted: number; validated?: number }>();
-  for (const row of upstream) {
-    const code = row.userCode.trim().toUpperCase();
-    if (!code) continue;
-    if (!Number.isSafeInteger(row.submitted) || row.submitted < 0) throw new Error("Invalid submitted total from SafeQuote");
-    const previous = identities.get(code);
-    if (previous && (previous.submitted !== row.submitted || previous.validated !== row.validated)) throw new Error("Conflicting duplicate SafeQuote identity");
-    identities.set(code, row); // Never sum repeated aggregate rows.
-  }
-  const { rows } = await db.query(`SELECT a.id, a.user_code, a.name, COUNT(DISTINCT s.case_id)::int AS validated,
-    SUM(${sqlCarrierWeight("s.carrier")}) AS credited, e.asset_id,
-    MAX(s.created_at) AS latest
-    FROM agents a JOIN validated_sales s ON UPPER(TRIM(s.user_code))=UPPER(TRIM(a.user_code))
-    LEFT JOIN agent_emoji_assignments e ON e.agent_id=a.id
-    WHERE s.status='validated' AND s.validated_at >= $1 AND s.validated_at < $2
-      AND ($3::text IS NULL OR a.campaign_id=$3)
-    GROUP BY a.id, e.asset_id`, [interval.start, interval.end, settings.leaderboardCampaignId || null]);
-  const codes = new Set<string>();
-  const candidates: HeroCandidate[] = [];
-  for (const row of rows) {
-    const code = row.user_code.trim().toUpperCase();
-    if (codes.has(code)) throw new Error("Ambiguous registered user_code; no winner finalized");
-    codes.add(code);
-    const source = identities.get(code);
-    if (!source) throw new Error("Validated agent missing from verified SafeQuote period response; retry required");
-    if (source.validated !== undefined && source.validated !== row.validated) throw new Error("Validated totals are not synchronized with SafeQuote; winner not finalized");
-    candidates.push({ agentId: row.id, userCode: code, name: row.name, submitted: source.submitted, validated: row.validated, credited: Number(row.credited), emojiUrl: row.asset_id ? `/api/arena/agent-emojis/${row.asset_id}` : null, bounds: null });
-  }
-  // A successful HTTP response alone does not prove local discovery has caught up.
-  for (const [code, source] of identities) {
-    if (!source.validated || codes.has(code)) continue;
-    const agent = (await db.query("SELECT campaign_id FROM agents WHERE UPPER(TRIM(user_code))=$1", [code])).rows[0];
-    if (settings.leaderboardCampaignId && agent?.campaign_id !== settings.leaderboardCampaignId) continue;
-    throw new Error("SafeQuote has validated sales missing from the registered local reporting totals; retry required");
-  }
-  const ranked = rankHeroes(candidates);
-  if (ranked[0]?.emojiUrl) {
-    const asset = (await db.query("SELECT content FROM agent_emoji_assets WHERE id=$1", [ranked[0].emojiUrl.split("/").pop()])).rows[0];
-    if (asset) ranked[0].bounds = await artworkBounds(asset.content).catch(() => null);
-  }
-  const now = opts.now ?? new Date();
-  return { date, timezone, start: interval.start.toISOString(), end: interval.end.toISOString(), calculatedAt: now.toISOString(), candidates: ranked, winner: ranked[0] ?? null,
-    tieBreak: "Exact carrier-weighted credits descending (Daily Arena priority), submitted descending, normalized user_code ascending for deterministic ties. Validated display is unique raw transactions.",
-    freshness: { upstreamFetchedAt: now.toISOString(), lastStoredSale: rows.reduce((last: string | null, r) => r.latest && (!last || r.latest.toISOString() > last) ? r.latest.toISOString() : last, null) } };
+  const { timezone } = calendarFrom((await readArenaConfig(pool)).values);
+  const report = await inspectHeroDate(pool, heroReportingDate(scheduled, timezone, config.cutoff), opts);
+  if (report.error) throw new Error(report.error);
+  return report.snapshot;
 }
 
 function eventFrom(row: Record<string, any>): HeroEvent { // DB JSON snapshot is produced only by calculateHero.
@@ -154,16 +98,25 @@ export async function activeHero(pool: Pool, now = new Date()): Promise<HeroEven
   const row = (await pool.query("SELECT * FROM daily_hero_runs WHERE status='published' AND expires_at>$1 AND scheduled_at<=$1 ORDER BY scheduled_at DESC LIMIT 1", [now])).rows[0];
   return row ? eventFrom(row) : null;
 }
-export async function heroDiagnostics(pool: Pool, now = new Date()) {
+export class HeroPreviewDateError extends Error {}
+export async function heroDiagnostics(pool: Pool, now = new Date(), opts: { previewDate?: string; closers?: HeroClosers } = {}) {
   const config = await readHeroConfig(pool);
+  const { timezone } = calendarFrom((await readArenaConfig(pool)).values);
+  const latestPreviewDate = heroReportingDate(now, timezone, config.cutoff);
+  const previewDate = opts.previewDate ?? latestPreviewDate;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(previewDate) || previewDate > latestPreviewDate) throw new HeroPreviewDateError(`Choose a completed reporting date on or before ${latestPreviewDate} (${timezone}).`);
+  const nextRun = nextHeroOccurrence(now);
+  const nextAutomatic = { scheduledAt: nextRun.toISOString(), ...await heroInterval(pool, heroReportingDate(nextRun, timezone, config.cutoff), timezone) };
+  const previousRun = heroOccurrence(now);
+  const previousAutomatic = { scheduledAt: previousRun.toISOString(), ...await heroInterval(pool, heroReportingDate(previousRun, timezone, config.cutoff), timezone) };
   const [health, history] = await Promise.all([
     pool.query("SELECT * FROM daily_hero_health WHERE id=TRUE"),
     pool.query(`SELECT r.*, (SELECT jsonb_agg(a) FROM (SELECT phase,COUNT(*)::int AS displays FROM daily_hero_acks WHERE ceremony_id=r.id GROUP BY phase) a) AS acknowledgments FROM daily_hero_runs r ORDER BY scheduled_at DESC LIMIT 30`),
   ]);
-  let calculation: HeroSnapshot | null = null, calculationError: string | null = null;
-  try { calculation = await calculateHero(pool, heroOccurrence(now), config); } catch (e) { calculationError = e instanceof Error ? e.message : "Calculation unavailable"; }
+  const inspection = await inspectHeroDate(pool, previewDate, { closers: opts.closers, now });
+  const calculation = inspection.snapshot, calculationError = inspection.error;
   const heartbeat = health.rows[0];
-  return { config, now: now.toISOString(), nextRun: nextHeroOccurrence(now).toISOString(), health: heartbeat ?? null,
+  return { config, now: now.toISOString(), nextRun: nextRun.toISOString(), nextAutomatic, previousAutomatic, previewDate, latestPreviewDate, inspection, health: heartbeat ?? null,
     status: heartbeat?.error ? "Error" : heartbeat && now.getTime() - new Date(heartbeat.heartbeat_at).getTime() < 90_000 ? "Healthy" : "Warning",
     calculation, calculationError, history: history.rows, deliveryNote: "Published means committed to the outbox and PostgreSQL relay. Acknowledgments are browser reports, not verified physical TV/audio playback. One occurrence ID; duplicate deliveries suppressed per display." };
 }

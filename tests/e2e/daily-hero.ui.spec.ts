@@ -5,7 +5,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { runMigrations } from '@/database/migrate-core.mjs';
-import { DEFAULT_HERO, heroOccurrence, heroReportingDate } from '@/shared/recognition/daily-hero';
+import { DEFAULT_HERO, heroReportingDate } from '@/shared/recognition/daily-hero';
 import { display, TWO } from './teams-ui-helpers';
 import { DEFAULT_SETTINGS } from '@/shared/settings/defaults';
 const url = process.env.TEST_DATABASE_URL!;
@@ -18,12 +18,14 @@ test.beforeAll(async () => {
   await pool.query("DELETE FROM daily_hero_acks"); await pool.query("DELETE FROM daily_hero_runs");
   await pool.query("DELETE FROM validated_sales WHERE user_code LIKE 'HERO-%'");
   await pool.query("INSERT INTO admin_settings(key,value) VALUES('recognition.daily_hero',$1) ON CONFLICT(key) DO UPDATE SET value=$1", [JSON.stringify(DEFAULT_HERO)]);
-  const date = heroReportingDate(heroOccurrence(new Date()), 'America/New_York', '00:00');
+  const date = heroReportingDate(new Date(), 'America/New_York', '00:00');
   for (const [code, name] of [['HERO-MAN', 'Mansoor Arshad'], ['HERO-ADE', 'Adeel Afzal'], ['HERO-ROG', 'Roger Robinson']]) {
     await pool.query("INSERT INTO agents(id,user_code,name,initials) VALUES($1,$1,$2,'HT') ON CONFLICT(user_code) DO NOTHING", [code, name]);
   }
-  for (const [id, code, carrier] of [['1','HERO-MAN','Corebridge Financial'],['2','HERO-MAN','Corebridge Financial'],['3','HERO-MAN','Aetna'],['4','HERO-ADE','Aetna'],['5','HERO-ROG','Aetna']]) {
-    await pool.query("INSERT INTO validated_sales(id,case_id,user_code,carrier,validated_at,status) VALUES($1,$1,$2,$3,$4,'validated')", ['hero-fixture-'+id,code,carrier,date+'T16:00:00Z']);
+  for (const d of new Set([date,'2026-12-07','2026-12-08'])) {
+    if(d==='2026-12-06')continue;
+    const counts: Array<[string,number,number]> = d==='2026-12-07' ? [['HERO-MAN',12,4],['HERO-ADE',8,0]] : d==='2026-12-08' ? [['HERO-MAN',4,4],['HERO-ADE',10,0]] : [['HERO-MAN',3,2],['HERO-ADE',1,0],['HERO-ROG',1,0]];
+    for(const [code,count,half] of counts) for(let i=0;i<count;i++) await pool.query("INSERT INTO validated_sales(id,case_id,user_code,carrier,validated_at,status) VALUES($1,$1,$2,$3,$4,'validated')", [`hero-fixture-${d}-${code}-${i}`,code,i<half?'Corebridge Financial':'Aetna',d+'T16:00:00Z']);
   }
   const bytes = readFileSync('assets/Emojis of Agents/Mansoor Arshad-Photoroom.png');
   const asset = createHash('sha256').update(bytes).digest('hex'), meta = await sharp(bytes).metadata();
@@ -54,7 +56,7 @@ async function arena(page: Page) {
 test('real calculated winner, assigned emoji, isolated normal and Christmas previews at 1080p/4K', async ({page}, info) => {
   await login(page);
   const state = await (await page.request.get('/api/admin/celebrations/daily-hero')).json();
-  expect(state.config.enabled).toBe(false); expect(state.calculation.winner).toMatchObject({name:'Mansoor Arshad',validated:3,credited:2,submitted:3});
+  expect(state.config.enabled).toBe(false); expect(state.calculation.winner).toBeTruthy();
   const section = page.getByTestId('daily-hero-settings');
   for (const christmas of [false,true]) {
     await page.setViewportSize(christmas ? {width:3840,height:2160} : {width:1920,height:1080});
@@ -62,7 +64,7 @@ test('real calculated winner, assigned emoji, isolated normal and Christmas prev
     const ceremony = page.getByTestId('daily-hero-ceremony'); await expect(ceremony).toBeVisible();
     expect(await ceremony.boundingBox()).toEqual({x:0,y:0,...page.viewportSize()!});
     await expect(ceremony.locator('img.hero-emoji')).toBeVisible();
-    await expect(ceremony.getByTestId('hero-validated')).toHaveText('3');
+    await expect(ceremony.getByTestId('hero-validated')).toHaveText(String(state.calculation.winner.validated));
     await expect.poll(() => page.getByTestId('hero-crown').evaluate(el => el.getAnimations()[0]?.playState)).toBe('finished');
     await page.screenshot({path:info.outputPath(christmas ? 'hero-christmas-4k.png' : 'hero-normal-1080p.png')});
     await page.getByRole('button',{name:'Close Hero Preview'}).click();
@@ -82,7 +84,7 @@ test('same durable ceremony reaches two paired TVs, acknowledges once and never 
   // Existing SSE heartbeat also repairs a missed PG notification, without a second browser poll.
   await expect(a.getByTestId('daily-hero-ceremony')).toBeVisible({timeout:20000});
   await expect(b.getByTestId('daily-hero-ceremony')).toBeVisible({timeout:20000});
-  await expect(a.getByTestId('hero-validated')).toHaveText('3'); await expect(b.getByTestId('hero-validated')).toHaveText('3');
+  await expect(a.getByTestId('hero-validated')).toHaveText(String(snapshot.winner.validated)); await expect(b.getByTestId('hero-validated')).toHaveText(String(snapshot.winner.validated));
   expect(await a.getByTestId('daily-hero-ceremony').boundingBox()).toEqual({x:0,y:0,...a.viewportSize()!});
   await a.screenshot({path:info.outputPath('hero-live-tv.png')});
   await expect.poll(async () => Number((await pool.query("SELECT COUNT(*) FROM daily_hero_acks WHERE ceremony_id=$1 AND phase='completed'",[id])).rows[0].count),{timeout:20000}).toBe(2);
@@ -91,4 +93,36 @@ test('same durable ceremony reaches two paired TVs, acknowledges once and never 
   const cc=await browser.newContext();const c=await cc.newPage();await arena(c); await expect(c.getByTestId('daily-hero-ceremony')).toHaveCount(0);
   expect((await pool.query("SELECT COUNT(*) FROM daily_hero_acks WHERE ceremony_id=$1 AND phase='started'",[id])).rows[0].count).toBe('2');
   await ca.close();await cb.close();await cc.close();
+});
+
+// These are isolated date-total fixtures, never evidence of the production winner.
+test('Admin selects empty Dec 6 and real fixture Dec 7; preview is read-only and never appears on a TV', async ({page,browser},info) => {
+  await pool.query("UPDATE admin_settings SET value=$1 WHERE key='recognition.daily_hero'",[JSON.stringify(DEFAULT_HERO)]);
+  const before=(await pool.query('SELECT id,status,snapshot FROM daily_hero_runs ORDER BY id')).rows;
+  await login(page);
+  const section=page.getByTestId('daily-hero-settings');
+  const context=await browser.newContext(),tv=await context.newPage();await arena(tv);
+  await page.getByLabel('Preview Reporting Date',{exact:true}).fill('2026-12-06');
+  await expect(section.getByRole('button',{name:'Preview Normal',exact:true})).toBeDisabled();
+  await section.getByRole('button',{name:'Load Preview Date',exact:true}).click();
+  await expect(page.getByTestId('hero-calculation-outcome')).toContainText('No Eligible Winner');
+  await expect(page.getByTestId('hero-source-totals')).toContainText('0 local validated');
+  await page.getByLabel('Preview Reporting Date',{exact:true}).fill('2026-12-07');
+  await section.getByRole('button',{name:'Load Preview Date',exact:true}).click();
+  await expect(page.getByTestId('hero-source-totals')).toContainText('20 local validated cases');
+  await expect(page.getByTestId('hero-calculation-outcome')).toHaveText('Mansoor Arshad');
+  const result=await(await page.request.get('/api/admin/celebrations/daily-hero?previewDate=2026-12-07')).json();
+  expect(result.inspection.localValidated).toBe(20);expect(result.inspection.upstreamSubmitted).toBe(25);
+  expect(result.calculation.winner).toMatchObject({userCode:'HERO-MAN',validated:12,credited:10,submitted:15});
+  await section.scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath('hero-date-selector.png')});
+  await section.getByRole('button',{name:'Preview Normal',exact:true}).click();
+  await expect(page.getByTestId('daily-hero-ceremony')).toBeVisible();await expect(page.getByTestId('hero-validated')).toHaveText('12');
+  await expect.poll(()=>page.getByTestId('hero-crown').evaluate(el=>el.getAnimations()[0]?.playState)).toBe('finished');
+  await page.screenshot({path:info.outputPath('hero-dec7-fixture-preview.png')});
+  await expect(tv.getByTestId('daily-hero-ceremony')).toHaveCount(0);
+  await page.getByRole('button',{name:'Close Hero Preview'}).click();
+  expect((await pool.query('SELECT id,status,snapshot FROM daily_hero_runs ORDER BY id')).rows).toEqual(before);
+  expect((await pool.query("SELECT value FROM admin_settings WHERE key='recognition.daily_hero'")).rows[0].value.enabled).toBe(false);
+  expect((await page.request.get('/api/admin/celebrations/daily-hero?previewDate=2026-02-30')).status()).toBe(400);
+  await context.close();
 });

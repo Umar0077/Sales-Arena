@@ -44,6 +44,10 @@ export function heroReportingDate(scheduled: Date, timezone: string, cutoff: str
   const local = localDateTime(scheduled, timezone);
   return shiftDate(local.date, local.time >= cutoff ? -1 : -2);
 }
+/** Calendar-only Admin selection; never coerce invalid dates such as February 30. */
+export function validHeroDate(date: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date + "T12:00:00Z")) && new Date(date + "T12:00:00Z").toISOString().slice(0, 10) === date;
+}
 export function rankHeroes(candidates: HeroCandidate[]) {
   // Existing Daily Arena priority: exact credits, submitted. Stable code resolves remaining ties.
   return [...candidates].filter(c => c.validated > 0).sort((a, b) => b.credited - a.credited || b.submitted - a.submitted || (a.userCode < b.userCode ? -1 : a.userCode > b.userCode ? 1 : 0));
