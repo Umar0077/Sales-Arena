@@ -7,7 +7,7 @@ export async function GET(req: NextRequest) {
   const auth = await requireAdmin(req);
   if (!auth.ok) return auth.response;
   const previewDate = req.nextUrl.searchParams.get("previewDate") ?? undefined;
-  if (previewDate !== undefined && !validHeroDate(previewDate)) return jsonError(400, "Invalid preview reporting date; use YYYY-MM-DD.");
+  if (previewDate !== undefined && !validHeroDate(previewDate)) return jsonError(400, "Invalid session starting date; use YYYY-MM-DD.");
   try { return NextResponse.json({ ok: true, ...await heroDiagnostics(auth.pool, new Date(), { previewDate }) }, { headers: { "Cache-Control": "no-store" } }); }
   catch (e) {
     if (e instanceof HeroPreviewDateError) return jsonError(400, e.message);

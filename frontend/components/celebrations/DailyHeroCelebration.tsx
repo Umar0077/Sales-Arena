@@ -40,8 +40,8 @@ export function DailyHeroCelebration({ hero, christmas, preview = false }: { her
         </div>
       </div>
       <h2>{winner.name}</h2>
-      <div className="hero-stats"><div><span>Submitted Sales</span><strong data-testid="hero-submitted">{winner.submitted}</strong></div><div><span>Validated Sales</span><strong data-testid="hero-validated">{winner.validated}</strong></div></div>
-      <p className="hero-date">{hero.snapshot.date} <span>·</span> {hero.snapshot.timezone} <span>·</span> Completed reporting day</p>
+      <div className="hero-stats"><div><span>Submitted Sales</span><strong data-testid="hero-submitted" style={winner.submitted === null ? {fontSize:"clamp(16px, 1.5vw, 40px)"} : undefined}>{winner.submitted ?? "Unavailable"}</strong></div><div><span>Validated Sales</span><strong data-testid="hero-validated">{winner.validated}</strong></div></div>
+      <p className="hero-date">{hero.snapshot.date} <span>·</span> {hero.snapshot.timezone} <span>·</span> {hero.snapshot.periodKind === "night-session" ? "Night session · Credits then user_code" : "Completed reporting day"}</p>
     </div>
   </section>;
 }

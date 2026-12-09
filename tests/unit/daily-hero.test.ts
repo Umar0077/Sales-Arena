@@ -15,7 +15,7 @@ describe("Daily Hero calendar and ranking", () => {
     expect(heroReportingDate(new Date("2026-12-09T00:59Z"), "America/New_York", "20:00")).toBe("2026-12-06");
     expect(heroReportingDate(new Date("2026-12-09T01:00Z"), "America/New_York", "20:00")).toBe("2026-12-07");
   });
-  it("defaults disabled and schedules precisely 05:50 PKT, daily", () => {
+  it("defaults disabled and schedules precisely 05:50 PKT, Tuesday through Sunday", () => {
     expect(DEFAULT_HERO.enabled).toBe(false);
     const before = new Date("2026-12-09T00:49:59.999Z");
     expect(nextHeroOccurrence(before).toISOString()).toBe("2026-12-09T00:50:00.000Z");
@@ -24,7 +24,7 @@ describe("Daily Hero calendar and ranking", () => {
   });
   it.each(["2026-03-08", "2026-03-09", "2026-11-01", "2026-11-02"])("keeps schedule fixed across NY DST: %s", date => {
     const scheduled = new Date(date + "T00:50Z");
-    expect(heroOccurrence(scheduled)).toEqual(scheduled);
+    expect(heroOccurrence(scheduled)).toEqual(scheduled.getUTCDay()===1 ? new Date(scheduled.getTime()-86400000) : scheduled);
     const expected = new Date(scheduled.getTime() - 2 * 86400000).toISOString().slice(0, 10);
     expect(heroReportingDate(scheduled, "America/New_York", "00:00")).toBe(expected);
   });

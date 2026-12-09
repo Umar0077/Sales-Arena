@@ -1,89 +1,92 @@
 import { beforeEach, afterAll, it, expect } from "vitest";
 import { pool, resetDatabase, createAgent, setSetting } from "./helpers";
 import { closeDbPool } from "@/database/client";
-import { inspectHeroDate, type HeroClosers } from "@/backend/recognition/hero-calculation";
-import { heroDiagnostics, calculateHero } from "@/backend/recognition/daily-hero";
+import { inspectNightSession, type NightSourceData, type NightSource } from "@/backend/recognition/night-calculation";
+import { heroDiagnostics, runDailyHero, saveHeroConfig, readHeroConfig } from "@/backend/recognition/daily-hero";
 import { DEFAULT_HERO, HERO_KEY } from "@/shared/recognition/daily-hero";
 import { arenaBroadcaster } from "@/backend/events/broadcaster";
-import { verifyDailyHero } from "@/scripts/verify-daily-hero.mjs";
-// Synthetic isolated fixtures reproduce date totals, not the actual production winner.
-const closers: HeroClosers = async date => date === "2026-12-06" ? [] : [
-  { userCode: "FIX-A", name: "Fixture A", submitted: date === "2026-12-07" ? 15 : 6, validated: date === "2026-12-07" ? 12 : 4 },
-  { userCode: "FIX-B", name: "Fixture B", submitted: date === "2026-12-07" ? 10 : 12, validated: date === "2026-12-07" ? 8 : 10 },
-];
-beforeEach(async () => {
-  await resetDatabase(); await createAgent("FIX-A", "Fixture A"); await createAgent("FIX-B", "Fixture B");
-  for (const date of ["2026-12-07", "2026-12-08"]) for (const c of await closers(date)) for (let i=0;i<c.validated!;i++) {
-    await pool().query("INSERT INTO validated_sales(id,case_id,user_code,carrier,validated_at,status) VALUES($1,$1,$2,$3,$4,'validated') ON CONFLICT(case_id) DO NOTHING", [`fixture-${date}-${c.userCode}-${i}`, c.userCode, c.userCode === "FIX-A" && i < 4 ? "Corebridge Financial" : "Aetna", date+"T16:00:00Z"]);
+const now=new Date("2026-12-09T20:40:00+05:00");
+let sales:NightSourceData["sales"]=[];
+const source:NightSource=async(from,to)=>({summary:{range:{from,to},validated:sales.length},sales,closers:["FIX-A","FIX-B"].map(userCode=>({userCode,name:userCode,validated:sales.filter(s=>typeof s.closer!=="string"&&s.closer.userCode===userCode).length}))});
+async function sale(id:string,code="FIX-A",carrier="Aetna",timestamp="2026-12-09T14:00:00Z",store=true){
+  sales.push({caseId:id,closer:{userCode:code},carrier,validatedAt:timestamp});
+  if(store)await pool().query("INSERT INTO validated_sales(id,case_id,user_code,carrier,validated_at,status) VALUES($1,$1,$2,$3,$4,'validated') ON CONFLICT(case_id) DO NOTHING",[id,code,carrier,timestamp]);
+}
+beforeEach(async()=>{await resetDatabase();sales=[];await createAgent("FIX-A");await createAgent("FIX-B");await setSetting("arena.config",{values:{leaderboardCampaignId:"cmp_fe"}});});
+afterAll(closeDbPool);
+it("Wednesday 20:40 is current, empty then first sale then another agent overtakes with exact credits",async()=>{
+  let s=await heroDiagnostics(pool(),now,{source});
+  expect(s.currentSession?.startingDate).toBe("2026-12-09");expect(s.inspection?.outcome).toBe("empty");expect(s.calculation?.winner).toBeNull();
+  await sale("a","FIX-A","Corebridge Financial");s=await heroDiagnostics(pool(),now,{source});
+  expect(s.calculation?.winner).toMatchObject({userCode:"FIX-A",credited:.5,submitted:null});
+  await sale("b","FIX-B");s=await heroDiagnostics(pool(),now,{source});expect(s.calculation?.winner?.userCode).toBe("FIX-B");
+  expect(s.nextAutomatic.end).toBe("2026-12-10T00:50:00.000Z");expect(s.previousAutomatic.date).toBe("2026-12-08");
+});
+it("boundary excludes pre-start and exact cutoff, includes cross-midnight, ignores ingestion time for attribution",async()=>{
+  await sale("before","FIX-A","Aetna","2026-12-09T12:59:59.999Z");
+  await sale("start","FIX-A","Gerber","2026-12-09T13:00:00Z");
+  await sale("midnight","FIX-A","Aetna","2026-12-09T20:00:00Z");
+  await sale("cutoff","FIX-B","Aetna","2026-12-10T00:50:00Z");
+  const r=await inspectNightSession(pool(),"2026-12-09",DEFAULT_HERO,{source,now:new Date("2026-12-10T01:00Z")});
+  expect(r.localValidated).toBe(2);expect(r.snapshot.winner).toMatchObject({credited:1.5,validated:2});
+});
+it("historical preview and current gaps never reuse a previous winner or publish events",async()=>{
+  await sale("a");const events:unknown[]=[];const off=arenaBroadcaster.subscribe(e=>events.push(e));
+  try{
+    const historical=await heroDiagnostics(pool(),new Date("2026-12-10T10:00Z"),{previewDate:"2026-12-09",source});expect(historical.calculation?.winner).toBeTruthy();
+    const live=await heroDiagnostics(pool(),new Date("2026-12-10T10:00Z"),{source});expect(live.currentSession).toBeNull();expect(live.calculation).toBeNull();
+    expect(events).toEqual([]);expect((await pool().query("SELECT * FROM daily_hero_runs")).rowCount).toBe(0);
+    await expect(heroDiagnostics(pool(),now,{previewDate:"2026-12-13",source})).rejects.toThrow();
+  }finally{off();}
+});
+it("approved tie policy uses code and never calendar submissions; registration metadata does not override FE source",async()=>{
+  await sale("b","FIX-B");await sale("a","FIX-A");
+  const r=await inspectNightSession(pool(),"2026-12-09",DEFAULT_HERO,{source,now});expect(r.snapshot.winner?.userCode).toBe("FIX-A");expect(r.upstreamSubmitted).toBeNull();
+  await setSetting("arena.config",{values:{leaderboardCampaignId:"other"}});
+  const excluded=await inspectNightSession(pool(),"2026-12-09",DEFAULT_HERO,{source,now});expect(excluded.outcome).toBe("excluded");expect(excluded.snapshot.winner).toBeNull();
+});
+it("blocks capped, inconsistent or unavailable source instead of inventing a winner",async()=>{
+  await sale("a");
+  for(const bad of [async()=>{throw new Error("source offline");},async(f:string,t:string)=>({...await source(f,t),summary:{range:{from:f,to:t},validated:9}}),async(f:string,t:string)=>({...await source(f,t),sales:Array(50).fill(sales[0])})]){
+    const r=await inspectNightSession(pool(),"2026-12-09",DEFAULT_HERO,{source:bad,now});expect(r.outcome).toBe("blocked");expect(r.snapshot.winner).toBeNull();expect(r.localValidated).toBe(1);
   }
 });
-afterAll(closeDbPool);
-it("separates previous, next and selected dates at the confirmed pre-ceremony time", async () => {
-  const now=new Date("2026-12-09T04:34:00+05:00");
-  const state=await heroDiagnostics(pool(),now,{closers});
-  expect(state.previousAutomatic.date).toBe("2026-12-06"); expect(state.nextAutomatic.date).toBe("2026-12-07"); expect(state.previewDate).toBe("2026-12-07");
-  expect(state.nextRun).toBe("2026-12-09T00:50:00.000Z"); expect(state.inspection.localValidated).toBe(20);
-  expect(state.calculation.winner).toMatchObject({userCode:"FIX-A",validated:12,credited:10,submitted:15});
-  const scheduled=await calculateHero(pool(),new Date(state.nextRun),DEFAULT_HERO,{closers});
-  expect(scheduled.date).toBe("2026-12-07"); expect(scheduled.winner).toEqual(state.calculation.winner);
+it("deduplicates source cases, blocks contradictory timestamps and missing identities",async()=>{
+  await sale("a");sales.push(sales[0]);
+  const duplicate=await inspectNightSession(pool(),"2026-12-09",DEFAULT_HERO,{source:async(f,t)=>({...await source(f,t),summary:{range:{from:f,to:t},validated:1},closers:[{userCode:"FIX-A",name:"A",validated:1}]}),now});expect(duplicate.localValidated).toBe(1);expect(duplicate.snapshot.winner?.validated).toBe(1);
+  sales=[{...sales[0],validatedAt:"2026-12-09T14:01:00Z"}];const mismatch=await inspectNightSession(pool(),"2026-12-09",DEFAULT_HERO,{source,now});expect(mismatch.error).toContain("timestamp");
+  sales=[{...sales[0],closer:"Name without verified code"}];expect((await inspectNightSession(pool(),"2026-12-09",DEFAULT_HERO,{source,now})).snapshot.winner).toBeNull();
 });
-it("Dec 6 is empty, Dec 7 has 20 unique validations, Dec 8 has 14; manual preview changes nothing", async () => {
-  const emitted: unknown[]=[]; const off=arenaBroadcaster.subscribe(e=>emitted.push(e));
-  try {
-    for(const [date,total,winner] of [["2026-12-06",0,null],["2026-12-07",20,"FIX-A"],["2026-12-08",14,"FIX-B"]] as const){
-      const s=await heroDiagnostics(pool(),new Date("2026-12-10T12:00Z"),{previewDate:date,closers});
-      expect(s.inspection.localValidated).toBe(total);expect(s.calculation.winner?.userCode??null).toBe(winner);
-      expect(s.inspection.outcome).toBe(total?"winner":"empty");
-    }
-    expect(emitted).toEqual([]); expect((await pool().query("SELECT * FROM daily_hero_runs")).rowCount).toBe(0);
-    expect((await pool().query("SELECT * FROM admin_settings WHERE key=$1",[HERO_KEY])).rowCount).toBe(0);
-  } finally { off(); }
-});
-it("exposes 20 local cases when SafeQuote is unavailable, rather than claiming an empty day", async () => {
-  const r=await inspectHeroDate(pool(),"2026-12-07",{closers:async()=>{throw new Error("SafeQuote HTTP 503");}});
-  expect(r.localValidated).toBe(20);expect(r.upstreamSubmitted).toBeNull();expect(r.sourceFetchedAt).toBeNull();
-  expect(r.outcome).toBe("blocked");expect(r.error).toContain("503");expect(r.snapshot.winner).toBeNull();
-  expect(r.excluded.map(e=>e.userCode)).toContain("FIX-A");
-});
-it("reports missing registrations, unmatched upstream codes, campaign exclusions and mismatches separately", async () => {
-  const r=await inspectHeroDate(pool(),"2026-12-07",{closers:async()=>[...await closers("2026-12-07"),{userCode:"UNKNOWN",name:"Unknown fixture",submitted:1,validated:1}]});
-  expect(r.localValidated).toBe(20);expect(r.missingRegistrations).toEqual(["UNKNOWN"]);expect(r.unmatchedSafeQuoteCodes).toContain("UNKNOWN");expect(r.outcome).toBe("blocked");
-  const mismatch=await inspectHeroDate(pool(),"2026-12-07",{closers:async()=>[{userCode:"FIX-A",name:"Fixture A",submitted:15,validated:11},...(await closers("2026-12-07")).slice(1)]});
-  expect(mismatch.excluded.some(e=>e.reason.includes("local 12, upstream 11"))).toBe(true);
-  await setSetting("arena.config",{values:{leaderboardCampaignId:"other"}});
-  const filtered=await inspectHeroDate(pool(),"2026-12-07",{closers});
-  expect(filtered.excluded.some(e=>e.reason==="Outside selected leaderboard campaign" && !e.blocking)).toBe(true);
-});
-it("identical upstream aggregates are deduplicated and open/future preview periods are rejected", async () => {
-  const r=await inspectHeroDate(pool(),"2026-12-07",{closers:async()=>[...await closers("2026-12-07"),...await closers("2026-12-07")]});
-  expect(r.upstreamSubmitted).toBe(25);expect(r.localValidated).toBe(20);
-  await expect(heroDiagnostics(pool(),new Date("2026-12-09T04:34:00+05:00"),{previewDate:"2026-12-08",closers})).rejects.toThrow("completed reporting date");
-});
-it("verification script enforces read-only SQL, reuses weighted ranking, and refuses enabled production configuration", async () => {
-  const before=(await pool().query("SELECT COUNT(*)::int AS count FROM validated_sales")).rows[0].count;
-  const r=await verifyDailyHero(pool(),"2026-12-07",async date=>(await closers(date)).map(c=>({...c,validated:c.validated!})));
-  expect(r.readOnly).toBe(true);expect(r.winner).toMatchObject({userCode:"FIX-A",validated:12,credited:10});expect(r.localValidated).toBe(20);
-  expect((await pool().query("SELECT COUNT(*)::int AS count FROM validated_sales")).rows[0].count).toBe(before);
-  expect((await pool().query("SELECT * FROM daily_hero_runs")).rowCount).toBe(0);
-  await setSetting(HERO_KEY,{...DEFAULT_HERO,enabled:true});
-  await expect(verifyDailyHero(pool(),"2026-12-07",async()=>[])).rejects.toThrow("Disable it in Admin");
+it("unconfirmed custom schedule blocks activation; confirmed fixture can recover late delivery only inside existing window",async()=>{
+  await expect(saveHeroConfig(pool(),{...DEFAULT_HERO,enabled:true,sessionStart:"19:00",scheduleConfirmed:false},"unused")).rejects.toThrow("Confirm");
+  await sale("late","FIX-A","Aetna","2026-12-09T23:00:00Z",false);
+  await setSetting(HERO_KEY,{...DEFAULT_HERO,enabled:true,scheduleConfirmed:true,enabledAt:"2026-12-09T00:00:00Z"});
+  const deadline=new Date("2026-12-10T00:50Z");
+  await expect(runDailyHero(pool(),deadline,{source})).rejects.toThrow("not synchronized");
+  await pool().query("INSERT INTO validated_sales(id,case_id,user_code,carrier,validated_at,status) VALUES('late','late','FIX-A','Aetna','2026-12-09T23:00Z','validated')");
+  expect(await runDailyHero(pool(),new Date("2026-12-10T00:51Z"),{source})).toBe("published");
+  const original=(await pool().query("SELECT snapshot FROM daily_hero_runs")).rows[0].snapshot;
+  await sale("later","FIX-B");expect(await runDailyHero(pool(),new Date("2026-12-10T00:52Z"),{source})).toBe("duplicate-suppressed");
+  expect((await pool().query("SELECT snapshot FROM daily_hero_runs")).rows[0].snapshot).toEqual(original);
 });
 
-it("uses the Daily Arena feed campaign even when registered campaign metadata is null or different", async () => {
-  await setSetting("arena.config",{values:{leaderboardCampaignId:"cmp_fe"}});
-  await pool().query("INSERT INTO campaigns(id,name,product) VALUES('legacy','Legacy fixture','Fixture')");
-  await pool().query("UPDATE agents SET campaign_id='legacy' WHERE user_code='FIX-B'");
-  for (const date of ["2026-12-07","2026-12-08"]) {
-    const r=await inspectHeroDate(pool(),date,{closers});
-    expect(r.outcome).toBe("winner");expect(r.snapshot.candidates).toHaveLength(2);
-    expect(r.campaign).toMatchObject({selectedId:"cmp_fe",sourceId:"cmp_fe",eligible:true});
-    expect(r.agentMappings).toContainEqual({userCode:"FIX-A",registeredCampaignId:null,sourceCampaignId:"cmp_fe",sourceMatched:true});
-    const verified=await verifyDailyHero(pool(),date,async d=>(await closers(d)).map(c=>({...c,validated:c.validated!})));
-    expect(verified.winner?.userCode).toBe(r.snapshot.winner?.userCode);
-  }
-  await setSetting("arena.config",{values:{leaderboardCampaignId:"other"}});
-  const excluded=await inspectHeroDate(pool(),"2026-12-08",{closers});
-  expect(excluded.outcome).toBe("excluded");expect(excluded.snapshot.winner).toBeNull();
-  expect(excluded.campaign.eligible).toBe(false);
-  expect((await pool().query("SELECT campaign_id FROM agents WHERE user_code='FIX-B'")).rows[0].campaign_id).toBe("legacy");
+it("normalizes legacy proposed 18:00 without enabling Hero or rewriting stored settings",async()=>{
+  const saved={...DEFAULT_HERO,enabled:false,scheduleConfirmed:false};
+  await setSetting(HERO_KEY,saved);
+  expect(await readHeroConfig(pool())).toMatchObject({sessionStart:"18:00",scheduleConfirmed:true,enabled:false});
+  expect((await pool().query("SELECT value FROM admin_settings WHERE key=$1",[HERO_KEY])).rows[0].value).toEqual(saved);
+});
+it("resets the reporting window at the official 18:00 start and accepts the first new-session sale",async()=>{
+  await sale("previous-session","FIX-A","Aetna","2026-12-08T14:00:00Z");
+  // The source response covers December 9; retain yesterday only in local history.
+  sales=[];
+  const before=await heroDiagnostics(pool(),new Date("2026-12-09T17:59:59+05:00"),{source});
+  expect(before.currentSession).toBeNull();
+  const start=await heroDiagnostics(pool(),new Date("2026-12-09T18:00:00+05:00"),{source});
+  expect(start.currentSession?.startingDate).toBe("2026-12-09");
+  expect(start.calculation?.winner).toBeNull();
+  expect(start.inspection?.localValidated).toBe(0);
+  await sale("new-session","FIX-B","Gerber Life","2026-12-09T13:00:00Z");
+  const live=await heroDiagnostics(pool(),new Date("2026-12-09T18:00:01+05:00"),{source});
+  expect(live.calculation?.winner).toMatchObject({userCode:"FIX-B",validated:1,credited:0.5,submitted:null});
 });
