@@ -6,6 +6,7 @@ import { Trophy, Crown } from "lucide-react";
 import { useArenaStore } from "@/frontend/stores/arena-store";
 import { useSettingsStore } from "@/frontend/stores/settings-store";
 import { rankClosers, type CloserRow } from "@/shared/sales/leads";
+import { matchesLeaderboardCampaign } from "@/shared/sales/campaign-eligibility";
 import { formatSalesCount } from "@/shared/sales/weighting";
 import { cn } from "@/shared/utils";
 import { periodInfo, type RewardPeriod } from "@/shared/time/business";
@@ -88,7 +89,7 @@ export function useCloserRows(period: RewardPeriod = "day", countOverride?: numb
     if (dataSourceMode === "production" && periodMetrics?.[period]?.closers) {
       let rows = periodMetrics[period].closers;
       // FE campaign: no team structure, so no team filter.
-      if (campaignId) rows = rows.filter((r) => r.agent.campaignId === campaignId);
+      if (campaignId) rows = rows.filter((r) => matchesLeaderboardCampaign(campaignId, r.agent.campaignId));
       return rows.slice(0, Math.max(3, Math.min(15, count)));
     }
 

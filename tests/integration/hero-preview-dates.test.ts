@@ -68,3 +68,22 @@ it("verification script enforces read-only SQL, reuses weighted ranking, and ref
   await setSetting(HERO_KEY,{...DEFAULT_HERO,enabled:true});
   await expect(verifyDailyHero(pool(),"2026-12-07",async()=>[])).rejects.toThrow("Disable it in Admin");
 });
+
+it("uses the Daily Arena feed campaign even when registered campaign metadata is null or different", async () => {
+  await setSetting("arena.config",{values:{leaderboardCampaignId:"cmp_fe"}});
+  await pool().query("INSERT INTO campaigns(id,name,product) VALUES('legacy','Legacy fixture','Fixture')");
+  await pool().query("UPDATE agents SET campaign_id='legacy' WHERE user_code='FIX-B'");
+  for (const date of ["2026-12-07","2026-12-08"]) {
+    const r=await inspectHeroDate(pool(),date,{closers});
+    expect(r.outcome).toBe("winner");expect(r.snapshot.candidates).toHaveLength(2);
+    expect(r.campaign).toMatchObject({selectedId:"cmp_fe",sourceId:"cmp_fe",eligible:true});
+    expect(r.agentMappings).toContainEqual({userCode:"FIX-A",registeredCampaignId:null,sourceCampaignId:"cmp_fe",sourceMatched:true});
+    const verified=await verifyDailyHero(pool(),date,async d=>(await closers(d)).map(c=>({...c,validated:c.validated!})));
+    expect(verified.winner?.userCode).toBe(r.snapshot.winner?.userCode);
+  }
+  await setSetting("arena.config",{values:{leaderboardCampaignId:"other"}});
+  const excluded=await inspectHeroDate(pool(),"2026-12-08",{closers});
+  expect(excluded.outcome).toBe("excluded");expect(excluded.snapshot.winner).toBeNull();
+  expect(excluded.campaign.eligible).toBe(false);
+  expect((await pool().query("SELECT campaign_id FROM agents WHERE user_code='FIX-B'")).rows[0].campaign_id).toBe("legacy");
+});

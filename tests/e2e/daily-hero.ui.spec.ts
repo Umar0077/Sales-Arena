@@ -12,12 +12,16 @@ const url = process.env.TEST_DATABASE_URL!;
 if (new URL(url).hostname !== '127.0.0.1' || new URL(url).port !== '54339' || new URL(url).pathname !== '/team_targets_test') throw new Error('Isolated test DB required');
 const pool = new Pool({ connectionString: url });
 test.beforeAll(async () => {
+  // URL guard above confines cleanup to this dedicated browser-test database.
+  await pool.query("DROP SCHEMA public CASCADE");
+  await pool.query("CREATE SCHEMA public");
   await runMigrations(pool);
   const password = await hash('Hero-Preview-2026', { memoryCost: 19456, timeCost: 2, parallelism: 1 });
   await pool.query("INSERT INTO admin_users(email,display_name,password_hash,role) VALUES('hero@example.test','Hero Tester',$1,'owner') ON CONFLICT(lower(email)) DO UPDATE SET password_hash=EXCLUDED.password_hash", [password]);
   await pool.query("DELETE FROM daily_hero_acks"); await pool.query("DELETE FROM daily_hero_runs");
   await pool.query("DELETE FROM validated_sales WHERE user_code LIKE 'HERO-%'");
   await pool.query("INSERT INTO admin_settings(key,value) VALUES('recognition.daily_hero',$1) ON CONFLICT(key) DO UPDATE SET value=$1", [JSON.stringify(DEFAULT_HERO)]);
+  await pool.query("INSERT INTO admin_settings(key,value) VALUES('arena.config',$1) ON CONFLICT(key) DO UPDATE SET value=$1", [JSON.stringify({values:{leaderboardCampaignId:'cmp_fe'}})]);
   const date = heroReportingDate(new Date(), 'America/New_York', '00:00');
   for (const [code, name] of [['HERO-MAN', 'Mansoor Arshad'], ['HERO-ADE', 'Adeel Afzal'], ['HERO-ROG', 'Roger Robinson']]) {
     await pool.query("INSERT INTO agents(id,user_code,name,initials) VALUES($1,$1,$2,'HT') ON CONFLICT(user_code) DO NOTHING", [code, name]);
@@ -27,10 +31,12 @@ test.beforeAll(async () => {
     const counts: Array<[string,number,number]> = d==='2026-12-07' ? [['HERO-MAN',12,4],['HERO-ADE',8,0]] : d==='2026-12-08' ? [['HERO-MAN',4,4],['HERO-ADE',10,0]] : [['HERO-MAN',3,2],['HERO-ADE',1,0],['HERO-ROG',1,0]];
     for(const [code,count,half] of counts) for(let i=0;i<count;i++) await pool.query("INSERT INTO validated_sales(id,case_id,user_code,carrier,validated_at,status) VALUES($1,$1,$2,$3,$4,'validated')", [`hero-fixture-${d}-${code}-${i}`,code,i<half?'Corebridge Financial':'Aetna',d+'T16:00:00Z']);
   }
-  const bytes = readFileSync('assets/Emojis of Agents/Mansoor Arshad-Photoroom.png');
+  for (const [code,file] of [['HERO-MAN','Mansoor Arshad'],['HERO-ADE','Muhammad Adeel Afzal']]) {
+  const bytes = readFileSync(`assets/Emojis of Agents/${file}-Photoroom.png`);
   const asset = createHash('sha256').update(bytes).digest('hex'), meta = await sharp(bytes).metadata();
   await pool.query("INSERT INTO agent_emoji_assets(id,filename,mime,width,height,content) VALUES($1,'Mansoor Arshad.png','image/png',$2,$3,$4) ON CONFLICT DO NOTHING", [asset,meta.width,meta.height,bytes]);
-  await pool.query("INSERT INTO agent_emoji_assignments(agent_id,asset_id) VALUES('HERO-MAN',$1) ON CONFLICT(agent_id) DO UPDATE SET asset_id=$1", [asset]);
+  await pool.query("INSERT INTO agent_emoji_assignments(agent_id,asset_id) VALUES($2,$1) ON CONFLICT(agent_id) DO UPDATE SET asset_id=$1", [asset,code]);
+  }
 });
 test.afterAll(async () => pool.end());
 async function login(page: Page) {
@@ -54,13 +60,23 @@ async function arena(page: Page) {
   await page.goto('/'); await page.locator('body').click({position:{x:10,y:10}});
 }
 test('real calculated winner, assigned emoji, isolated normal and Christmas previews at 1080p/4K', async ({page}, info) => {
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{
+    const original=AudioBufferSourceNode.prototype.start;
+    (window as unknown as {heroAudioStarts:number}).heroAudioStarts=0;
+    AudioBufferSourceNode.prototype.start=function(...args:Parameters<typeof original>){(window as unknown as {heroAudioStarts:number}).heroAudioStarts++;return original.apply(this,args);};
+  });
   await login(page);
+  page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
+  page.on('response',response=>{if(response.status()>=500)errors.push(`HTTP ${response.status()} ${new URL(response.url()).pathname}`);});
   const state = await (await page.request.get('/api/admin/celebrations/daily-hero')).json();
   expect(state.config.enabled).toBe(false); expect(state.calculation.winner).toBeTruthy();
   const section = page.getByTestId('daily-hero-settings');
   for (const christmas of [false,true]) {
     await page.setViewportSize(christmas ? {width:3840,height:2160} : {width:1920,height:1080});
+    const audioBefore=await page.evaluate(()=>(window as unknown as {heroAudioStarts:number}).heroAudioStarts);
     await section.getByRole('button',{name: christmas ? 'Preview Christmas' : 'Preview Normal',exact:true}).click();
+    await expect.poll(()=>page.evaluate(()=>(window as unknown as {heroAudioStarts:number}).heroAudioStarts)).toBeGreaterThan(audioBefore);
     const ceremony = page.getByTestId('daily-hero-ceremony'); await expect(ceremony).toBeVisible();
     expect(await ceremony.boundingBox()).toEqual({x:0,y:0,...page.viewportSize()!});
     await expect(ceremony.locator('img.hero-emoji')).toBeVisible();
@@ -69,6 +85,8 @@ test('real calculated winner, assigned emoji, isolated normal and Christmas prev
     await page.screenshot({path:info.outputPath(christmas ? 'hero-christmas-4k.png' : 'hero-normal-1080p.png')});
     await page.getByRole('button',{name:'Close Hero Preview'}).click();
   }
+  expect(errors).toEqual([]);
+  expect(await page.evaluate(()=>(window as unknown as {heroAudioStarts:number}).heroAudioStarts)).toBeGreaterThanOrEqual(2);
   expect((await pool.query('SELECT * FROM daily_hero_runs')).rowCount).toBe(0);
   expect((await pool.query("SELECT value FROM admin_settings WHERE key='recognition.daily_hero'")).rows[0].value.enabled).toBe(false);
 });
@@ -101,7 +119,7 @@ test('Admin selects empty Dec 6 and real fixture Dec 7; preview is read-only and
   const before=(await pool.query('SELECT id,status,snapshot FROM daily_hero_runs ORDER BY id')).rows;
   await login(page);
   const section=page.getByTestId('daily-hero-settings');
-  const context=await browser.newContext(),tv=await context.newPage();await arena(tv);
+  const context=await browser.newContext(),tv=await context.newPage();await paired(context);await arena(tv);
   await page.getByLabel('Preview Reporting Date',{exact:true}).fill('2026-12-06');
   await expect(section.getByRole('button',{name:'Preview Normal',exact:true})).toBeDisabled();
   await section.getByRole('button',{name:'Load Preview Date',exact:true}).click();
@@ -125,4 +143,29 @@ test('Admin selects empty Dec 6 and real fixture Dec 7; preview is read-only and
   expect((await pool.query("SELECT value FROM admin_settings WHERE key='recognition.daily_hero'")).rows[0].value.enabled).toBe(false);
   expect((await page.request.get('/api/admin/celebrations/daily-hero?previewDate=2026-02-30')).status()).toBe(400);
   await context.close();
+});
+
+test('campaign diagnostics retain restrictions and Dec 8 preview uses weighted winner',async({page},info)=>{
+  await login(page);
+  const section=page.getByTestId('daily-hero-settings');
+  await expect(page.getByTestId('hero-campaign-diagnostics')).toContainText('Final Expense (cmp_fe)');
+  await page.getByLabel('Preview Reporting Date',{exact:true}).fill('2026-12-08');
+  await section.getByRole('button',{name:'Load Preview Date',exact:true}).click();
+  await expect(page.getByTestId('hero-calculation-outcome')).toHaveText('Adeel Afzal');
+  await expect(page.getByTestId('hero-source-totals')).toContainText('14 local validated');
+  for(const name of ['Preview Normal','Preview Christmas']) {
+    await section.getByRole('button',{name,exact:true}).click();
+    await expect(page.getByTestId('daily-hero-ceremony')).toBeVisible();
+    await expect(page.getByTestId('hero-validated')).toHaveText('10');
+    await page.getByRole('button',{name:'Close Hero Preview'}).click();
+  }
+  await pool.query("UPDATE admin_settings SET value=$1 WHERE key='arena.config'",[JSON.stringify({values:{leaderboardCampaignId:'other'}})]);
+  try {
+    await section.getByRole('button',{name:'Load Preview Date',exact:true}).click();
+    await expect(page.getByTestId('hero-calculation-outcome')).toContainText('excluded by eligibility');
+    await expect(section.getByRole('button',{name:'Preview Normal',exact:true})).toBeDisabled();
+    await expect(section.getByRole('button',{name:'Preview Christmas',exact:true})).toBeDisabled();
+    await expect(page.getByTestId('hero-campaign-diagnostics')).toContainText('Selected campaign excludes');
+    await section.scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath('hero-campaign-exclusion.png')});
+  } finally { await pool.query("UPDATE admin_settings SET value=$1 WHERE key='arena.config'",[JSON.stringify({values:{leaderboardCampaignId:'cmp_fe'}})]); }
 });

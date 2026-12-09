@@ -1,3 +1,4 @@
+import { SAFEQUOTE_CAMPAIGN, matchesLeaderboardCampaign } from "@/shared/sales/campaign-eligibility";
 import type { Pool, PoolClient } from "pg";
 import sharp from "sharp";
 import { getSafeQuoteClient } from "../safequote/client";
@@ -10,6 +11,8 @@ type Db = Pool | PoolClient;
 type Registration = { id: string; user_code: string; name: string; campaign_id: string | null; asset_id: string | null };
 export interface HeroExclusion { userCode: string; validated: number; reason: string; blocking: boolean }
 export interface HeroInspection {
+  campaign: { selectedId: string | null; selectedName: string; sourceId: string; sourceName: string; eligible: boolean; rule: string };
+  agentMappings: Array<{ userCode: string; registeredCampaignId: string | null; sourceCampaignId: string; sourceMatched: boolean }>;
   snapshot: HeroSnapshot;
   outcome: "winner" | "empty" | "excluded" | "blocked";
   error: string | null;
@@ -40,7 +43,9 @@ export async function heroInterval(db: Db, date: string, timezone: string) {
 export async function inspectHeroDate(pool: Pool, date: string, opts: { db?: Db; closers?: HeroClosers; now?: Date } = {}): Promise<HeroInspection> {
   const db = opts.db ?? pool;
   const settings = (await readArenaConfig(pool)).values;
+  const campaignId = typeof settings.leaderboardCampaignId === "string" && settings.leaderboardCampaignId ? settings.leaderboardCampaignId : null;
   const { timezone } = calendarFrom(settings);
+  const selectedCampaignName = campaignId ? (await db.query("SELECT name FROM campaigns WHERE id=$1", [campaignId])).rows[0]?.name as string | undefined : undefined;
   const interval = await heroInterval(db, date, timezone);
   // The scheduler supplies one transaction client; never overlap queries on that connection.
   const sales = await db.query(`SELECT UPPER(TRIM(user_code)) AS code, COUNT(DISTINCT case_id)::int AS validated,
@@ -78,7 +83,7 @@ export async function inspectHeroDate(pool: Pool, date: string, opts: { db?: Db;
     if (matches.length === 0) { missing.add(code); exclude(code, "Missing agent registration for local validated cases", true); continue; }
     if (matches.length > 1) { exclude(code, "Ambiguous registered user_code; no winner finalized", true); continue; }
     const agent = matches[0];
-    if (settings.leaderboardCampaignId && agent.campaign_id !== settings.leaderboardCampaignId) { exclude(code, "Outside selected leaderboard campaign", false); continue; }
+    if (!matchesLeaderboardCampaign(campaignId, SAFEQUOTE_CAMPAIGN.id)) { exclude(code, "Outside selected leaderboard campaign", false); continue; }
     if (sourceError) { exclude(code, "SafeQuote unavailable; submissions and identity match not verified", true); continue; }
     if (conflicted.has(code)) continue;
     const source = identities.get(code);
@@ -91,7 +96,7 @@ export async function inspectHeroDate(pool: Pool, date: string, opts: { db?: Db;
     if (!local.has(code) || matches.length !== 1) unmatched.add(code);
     if (!matches.length) missing.add(code);
     if (local.has(code)) continue;
-    if (matches.length === 1 && settings.leaderboardCampaignId && matches[0].campaign_id !== settings.leaderboardCampaignId) { exclude(code, "Upstream agent outside selected leaderboard campaign", false); continue; }
+    if (!matchesLeaderboardCampaign(campaignId, SAFEQUOTE_CAMPAIGN.id)) { exclude(code, "Upstream agent outside selected leaderboard campaign", false); continue; }
     exclude(code, source.validated ? "SafeQuote has validated sales missing from the registered local reporting totals; retry required" : "No local validated cases for this upstream identity", Boolean(source.validated));
   }
   const errors = [...new Set([...(sourceError ? [`SafeQuote unavailable: ${sourceError}`] : []), ...excluded.filter(e => e.blocking).map(e => `${e.userCode}: ${e.reason}`)])];
@@ -103,6 +108,8 @@ export async function inspectHeroDate(pool: Pool, date: string, opts: { db?: Db;
   }
   const localValidated = [...local.values()].reduce((n, r) => n + r.validated, 0);
   return {
+    campaign: { selectedId: campaignId, selectedName: !campaignId ? "All campaigns" : selectedCampaignName ?? (campaignId === SAFEQUOTE_CAMPAIGN.id ? SAFEQUOTE_CAMPAIGN.name : "Unknown campaign"), sourceId: SAFEQUOTE_CAMPAIGN.id, sourceName: SAFEQUOTE_CAMPAIGN.name, eligible: matchesLeaderboardCampaign(campaignId, SAFEQUOTE_CAMPAIGN.id), rule: "Daily Arena uses the verified SafeQuote feed campaign, not agents.campaign_id. Registration and source matching remain required." },
+    agentMappings: [...local.keys()].map(userCode => ({ userCode, registeredCampaignId: registrations.get(userCode)?.[0]?.campaign_id ?? null, sourceCampaignId: SAFEQUOTE_CAMPAIGN.id, sourceMatched: identities.has(userCode) && !conflicted.has(userCode) })),
     snapshot: { ...interval, calculatedAt: (opts.now ?? new Date()).toISOString(), candidates: ranked, winner,
       tieBreak: "Exact carrier-weighted credits descending (Daily Arena priority), submitted descending, normalized user_code ascending for deterministic ties. Validated display is unique raw transactions.",
       freshness: { upstreamFetchedAt: sourceFetchedAt ?? "", lastStoredSale: sales.rows.reduce((last: string | null, r) => r.latest && (!last || r.latest.toISOString() > last) ? r.latest.toISOString() : last, null) } },

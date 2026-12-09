@@ -1,3 +1,4 @@
+import { SAFEQUOTE_CAMPAIGN } from "@/shared/sales/campaign-eligibility";
 import type { Agent, Sale } from "@/shared/types";
 import type { CloserRow, LeadCounts } from "@/shared/sales/leads";
 import type {
@@ -55,7 +56,7 @@ export function mapCloserToAgent(closer: SafeQuoteCloserItem): Agent {
     name: closer.name,
     initials,
     teamId: "", // FE campaign: no team structure
-    campaignId: "cmp_fe",
+    campaignId: SAFEQUOTE_CAMPAIGN.id,
     active: true,
     title: closer.rank <= 3 ? "Top Closer" : "Senior Closer",
     hue,
@@ -105,7 +106,7 @@ export function mapRecentSaleToDomainSale(item: SafeQuoteSaleItem): Sale {
     id: `sale_${item.caseId}`,
     agentId,
     teamId: "",
-    campaignId: "cmp_fe",
+    campaignId: SAFEQUOTE_CAMPAIGN.id,
     status: "approved",
     product,
     value: item.premium,
