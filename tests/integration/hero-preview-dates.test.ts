@@ -1,8 +1,8 @@
-import { beforeEach, afterAll, it, expect } from "vitest";
+import { beforeEach, afterAll, it, expect, vi } from "vitest";
 import { pool, resetDatabase, createAgent, setSetting } from "./helpers";
 import { closeDbPool } from "@/database/client";
 import { inspectNightSession, type NightSourceData, type NightSource } from "@/backend/recognition/night-calculation";
-import { heroDiagnostics, runDailyHero, saveHeroConfig, readHeroConfig } from "@/backend/recognition/daily-hero";
+import { heroDiagnostics, runDailyHero, saveHeroConfig, readHeroConfig, calculateHero, activeHero } from "@/backend/recognition/daily-hero";
 import { DEFAULT_HERO, HERO_KEY } from "@/shared/recognition/daily-hero";
 import { arenaBroadcaster } from "@/backend/events/broadcaster";
 const now=new Date("2026-12-09T20:40:00+05:00");
@@ -14,6 +14,30 @@ async function sale(id:string,code="FIX-A",carrier="Aetna",timestamp="2026-12-09
 }
 beforeEach(async()=>{await resetDatabase();sales=[];await createAgent("FIX-A");await createAgent("FIX-B");await setSetting("arena.config",{values:{leaderboardCampaignId:"cmp_fe"}});});
 afterAll(closeDbPool);
+it("OFF permits read-only cutoff verification but prevents scheduled source calls, publication and history",async()=>{
+  await setSetting(HERO_KEY,DEFAULT_HERO);
+  await sale("off-preview");
+  const deadline=new Date("2026-12-10T00:50:00Z");
+  const snapshot=await calculateHero(pool(),deadline,DEFAULT_HERO,{source});
+  expect(snapshot.end).toBe(deadline.toISOString());expect(snapshot.winner?.userCode).toBe("FIX-A");
+  const fetch=vi.fn(source),publish=vi.spyOn(arenaBroadcaster,"deliverLocal");
+  try{
+    for(const offset of [-1,0,30_000,600_000])expect(await runDailyHero(pool(),new Date(+deadline+offset),{source:fetch})).toBe("disabled-or-before-activation");
+    expect(fetch).not.toHaveBeenCalled();expect(publish).not.toHaveBeenCalled();
+    expect(await activeHero(pool(),deadline)).toBeNull();
+    expect((await pool().query("SELECT * FROM daily_hero_runs")).rowCount).toBe(0);
+    expect((await readHeroConfig(pool())).enabled).toBe(false);
+  }finally{publish.mockRestore();}
+});
+it("source verification exceeding the freshness budget blocks read-only finalization while OFF",async()=>{
+  await sale("slow-source");let elapsed=0;
+  const timer=vi.spyOn(performance,"now").mockImplementation(()=>elapsed);
+  try{
+    await expect(calculateHero(pool(),new Date("2026-12-10T00:50:00Z"),DEFAULT_HERO,{source:async(f,t)=>{const data=await source(f,t);elapsed=30_001;return data;}})).rejects.toThrow("freshness budget");
+    expect((await pool().query("SELECT * FROM daily_hero_runs")).rowCount).toBe(0);
+    expect((await readHeroConfig(pool())).enabled).toBe(false);
+  }finally{timer.mockRestore();}
+});
 it("Wednesday 20:40 is current, empty then first sale then another agent overtakes with exact credits",async()=>{
   let s=await heroDiagnostics(pool(),now,{source});
   expect(s.currentSession?.startingDate).toBe("2026-12-09");expect(s.inspection?.outcome).toBe("empty");expect(s.calculation?.winner).toBeNull();
