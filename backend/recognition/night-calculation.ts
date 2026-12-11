@@ -14,15 +14,77 @@ export interface NightSourceData {
   sales: Array<{ caseId: string; closer: string | { userCode?: string; code?: string; name?: string }; validatedAt: string; carrier: string }>;
 }
 export type NightSource = (from: string, to: string) => Promise<NightSourceData>;
+/**
+ * SafeQuote endpoint semantics (verified against live data, Dec 2026):
+ *  - /recent-sales is keyed by validatedAt (business calendar day), is hard-capped at RECENT_SALES_LIMIT rows and
+ *    ignores limit/offset/page parameters. Completeness can therefore only be proven one calendar day at a time.
+ *  - /summary and /closers are additive per day but bucket a sale by an EARLIER date than validatedAt (submission
+ *    cohort). A sale submitted on day D-1 and validated on day D is counted under D-1 by the aggregates and under D by
+ *    the listing, so for a narrow window the aggregates legitimately undercount the listing.
+ * Reconciliation therefore (1) fetches the listing per calendar day, (2) widens the aggregate window backwards by
+ * SOURCE_COHORT_LOOKBACK_DAYS so submission-cohort lag is covered, and (3) requires listing >= aggregate (never fewer).
+ */
+export const SOURCE_COHORT_LOOKBACK_DAYS = 7;
+/** Measured live surplus (listing minus aggregate) is 1-2 even over 17-day windows; a far larger gap is unexplained and blocks. */
+export const SOURCE_MAX_UNEXPLAINED_SURPLUS = 5;
+export function shiftDate(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+export function dateRange(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let d = from; d <= to && out.length < 60; d = shiftDate(d, 1)) out.push(d);
+  return out;
+}
 export const fetchNightSource: NightSource = async (from, to) => {
   const client = getSafeQuoteClient();
-  const [summary, closers, sales] = await Promise.all([client.getSummary({from,to},true), client.getClosers({from,to},true), client.getRecentSales({from,to},true)]);
-  return {summary,closers:closers.closers,sales:sales.sales};
+  const days = dateRange(from, to);
+  const [summary, closers, perDay] = await Promise.all([
+    client.getSummary({from,to},true),
+    client.getClosers({from,to},true),
+    Promise.all(days.map(async day => ({ day, sales: (await client.getRecentSales({from:day,to:day},true)).sales }))),
+  ]);
+  for (const d of perDay) if (d.sales.length >= RECENT_SALES_LIMIT) throw new Error(`Source listing for ${d.day} reached its cap; exact coverage is unverified`);
+  return {summary,closers:closers.closers,sales:perDay.flatMap(d=>d.sales)};
 };
 function explicitCode(closer: NightSourceData["sales"][number]["closer"]): string {
   if (typeof closer !== "string") return (closer.userCode || closer.code || "").trim().toUpperCase();
   const named = closer.match(/\((CLS-[A-Za-z0-9_-]+)\)$/i);
   return (named?.[1] ?? (/^CLS-[A-Za-z0-9_-]+$/i.test(closer.trim()) ? closer : "")).trim().toUpperCase();
+}
+
+export interface ReconciledSource { identities: Map<string, NightSourceData["closers"][number]>; all: Map<string,{code:string;time:number;credit:number}> }
+/** Pure reconciliation of SafeQuote aggregates against the timestamped listing. Throws fail-closed "Source ..." errors. */
+export function reconcileNightSource(source: NightSourceData, from: string, to: string, sourceTimezone: string): ReconciledSource {
+  const identities=new Map<string,NightSourceData["closers"][number]>();
+    if(source.summary.range.from!==from || source.summary.range.to!==to)throw new Error("Source did not confirm requested calendar coverage");
+    if(!Number.isSafeInteger(source.summary.validated)||source.summary.validated<0)throw new Error("Invalid source validated total");
+    const perDayCount=new Map<string,number>();
+    for(const sale of source.sales){const t=Date.parse(sale.validatedAt);if(Number.isFinite(t)){const day=localDateTime(new Date(t),sourceTimezone).date;perDayCount.set(day,(perDayCount.get(day)??0)+1);}}
+    for(const [day,n] of perDayCount)if(n>=RECENT_SALES_LIMIT)throw new Error(`Source listing for ${day} reached its cap; exact coverage is unverified`);
+    for(const c of source.closers){
+      const code=c.userCode.trim().toUpperCase();
+      if(!code||!Number.isSafeInteger(c.validated)||c.validated<0)throw new Error("Invalid source identity or validated total");
+      if(identities.has(code)&&identities.get(code)!.validated!==c.validated)throw new Error("Conflicting source identity totals");
+      identities.set(code,c);
+    }
+    const all=new Map<string,{code:string;time:number;credit:number}>();
+    for(const sale of source.sales){
+      const code=explicitCode(sale.closer), time=Date.parse(sale.validatedAt);
+      if(!sale.caseId||!code||!Number.isFinite(time)||!/(Z|[+-]\d{2}:\d{2})$/i.test(sale.validatedAt))throw new Error("Source sale lacks verified identity or timezone-qualified validation timestamp");
+      const day=localDateTime(new Date(time),sourceTimezone).date;
+      if(day<from||day>to)throw new Error("Source listing contains records outside requested coverage");
+      const entry={code,time,credit:getCompanySaleWeight(sale.carrier)};
+      if(all.has(sale.caseId)&&JSON.stringify(all.get(sale.caseId))!==JSON.stringify(entry))throw new Error("Conflicting duplicate source case");
+      all.set(sale.caseId,entry);
+    }
+    // Aggregates are submission-cohort; the listing is validation-time. Over the widened window the listing may exceed the
+    // aggregate (sales submitted before the window) but must never have FEWER records: that means missing sales.
+    if(all.size<source.summary.validated)throw new Error("Source listing is incomplete or inconsistent with validated summary");
+    if(all.size-source.summary.validated>SOURCE_MAX_UNEXPLAINED_SURPLUS)throw new Error("Source listing exceeds validated summary by more than the cohort-lag tolerance");
+    const listed=new Map<string,number>();
+    for(const s of all.values())listed.set(s.code,(listed.get(s.code)??0)+1);
+    for(const [code,c] of identities){const n=listed.get(code)??0;if(n<c.validated||n-c.validated>SOURCE_MAX_UNEXPLAINED_SURPLUS)throw new Error("Source closer totals disagree with timestamped listing");}
+  return {identities,all};
 }
 
 /** Read-only, exact UTC validation interval; calendar aggregates are used ONLY to verify listing coverage. */
@@ -44,33 +106,16 @@ export async function inspectNightSession(pool: Pool, date: string, config: Hero
   const sourceCases = new Map<string,{code:string;time:number;credit:number}>();
   let fetchedAt:string|null=null, sourceError:string|null=null, sourceCount:number|null=null;
   const sourceTimezone=calendarFrom(settings).timezone;
-  const from=localDateTime(new Date(session.start),sourceTimezone).date;
+  const sessionFrom=localDateTime(new Date(session.start),sourceTimezone).date;
   const to=localDateTime(new Date(Date.parse(session.end)-1),sourceTimezone).date;
+  const from=shiftDate(sessionFrom,-SOURCE_COHORT_LOOKBACK_DAYS);
   const begun=performance.now();
   try {
     const source=await (opts.source??fetchNightSource)(from,to);
     if(performance.now()-begun>30_000)throw new Error("Source verification exceeded freshness budget");
-    if(source.summary.range.from!==from || source.summary.range.to!==to)throw new Error("Source did not confirm requested calendar coverage");
-    if(!Number.isSafeInteger(source.summary.validated)||source.summary.validated<0)throw new Error("Invalid source validated total");
-    if(source.sales.length>=RECENT_SALES_LIMIT)throw new Error("Source listing reached its cap; exact session coverage is unverified");
-    for(const c of source.closers){
-      const code=c.userCode.trim().toUpperCase();
-      if(!code||!Number.isSafeInteger(c.validated)||c.validated<0)throw new Error("Invalid source identity or validated total");
-      if(identities.has(code)&&identities.get(code)!.validated!==c.validated)throw new Error("Conflicting source identity totals");
-      identities.set(code,c);
-    }
-    const all=new Map<string,{code:string;time:number;credit:number}>();
-    for(const sale of source.sales){
-      const code=explicitCode(sale.closer), time=Date.parse(sale.validatedAt);
-      if(!sale.caseId||!code||!Number.isFinite(time)||!/(Z|[+-]\d{2}:\d{2})$/i.test(sale.validatedAt))throw new Error("Source sale lacks verified identity or timezone-qualified validation timestamp");
-      const day=localDateTime(new Date(time),sourceTimezone).date;
-      if(day<from||day>to)throw new Error("Source listing contains records outside requested coverage");
-      const entry={code,time,credit:getCompanySaleWeight(sale.carrier)};
-      if(all.has(sale.caseId)&&JSON.stringify(all.get(sale.caseId))!==JSON.stringify(entry))throw new Error("Conflicting duplicate source case");
-      all.set(sale.caseId,entry);
-    }
-    if(all.size!==source.summary.validated)throw new Error("Source listing is incomplete or inconsistent with validated summary");
-    for(const [code,c] of identities)if([...all.values()].filter(s=>s.code===code).length!==c.validated)throw new Error("Source closer totals disagree with timestamped listing");
+    const reconciled=reconcileNightSource(source,from,to,sourceTimezone);
+    for(const [k,v] of reconciled.identities)identities.set(k,v);
+    const all=reconciled.all;
     for(const [id,s] of all){
       if(!identities.has(s.code))throw new Error("Source sale is missing a verified closer identity");
       if(s.time>=Date.parse(session.start)&&s.time<asOf.getTime())sourceCases.set(id,s);
