@@ -125,4 +125,33 @@ describe("migrations", () => {
     expect((await p.query(`SELECT COUNT(*)::int AS n FROM validated_sales WHERE case_id = 'C_REP'`)).rows[0].n).toBe(1);
     expect((await p.query(`SELECT COUNT(*)::int AS n FROM spin_results WHERE id = 'sr_rep'`)).rows[0].n).toBe(1);
   });
+  it("migration 016 (authorized spin devices) upgrades a 001..015 database additively: existing displays become view-only, nothing is lost, a single controller is enforced", async () => {
+    const p = pool();
+    await p.query("DROP SCHEMA public CASCADE");
+    await p.query("CREATE SCHEMA public");
+    await p.query(`CREATE TABLE schema_migrations (version VARCHAR(64) PRIMARY KEY, checksum VARCHAR(64), applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+    const { createHash } = await import("node:crypto");
+    for (const m of MIGRATIONS.slice(0, 15)) {
+      const sql = readFileSync(path.join(defaultMigrationsDir(), m.file), "utf8");
+      await p.query(sql);
+      await p.query(`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`, [m.version, createHash("sha256").update(sql).digest("hex")]);
+    }
+    await p.query(`INSERT INTO agents (id, user_code, name, initials) VALUES ('agt_m', 'MIG1', 'Mig Agent', 'MA')`);
+    await p.query(`INSERT INTO spin_credits (id, user_code, agent_id, available, manual_earned) VALUES ('credit_MIG1', 'MIG1', 'agt_m', 4, 4)`);
+    await p.query(`INSERT INTO arena_devices (label, token_hash, paired_at) VALUES ('Old paired TV', 'abc123', NOW())`);
+
+    const res = await runMigrations(p);
+    expect(res.applied).toEqual(["016_spin_device_authorization"]);
+    // existing display: still paired, still valid credential, but NOT authorized to spin until an admin says so
+    expect((await p.query(`SELECT label, token_hash, kind, spin_authorized, revoked_at FROM arena_devices`)).rows).toEqual([
+      { label: "Old paired TV", token_hash: "abc123", kind: "paired", spin_authorized: false, revoked_at: null },
+    ]);
+    expect((await p.query(`SELECT available, manual_earned FROM spin_credits WHERE user_code = 'MIG1'`)).rows[0]).toEqual({ available: 4, manual_earned: 4 });
+    // the database itself allows at most one active controller
+    await p.query(`INSERT INTO arena_devices (label, token_hash, spin_authorized) VALUES ('A', 'h1', TRUE)`);
+    await expect(p.query(`INSERT INTO arena_devices (label, token_hash, spin_authorized) VALUES ('B', 'h2', TRUE)`)).rejects.toThrow(/uq_arena_devices_single_spin_controller/);
+    await p.query(`INSERT INTO arena_devices (label, token_hash, spin_authorized, revoked_at) VALUES ('C', 'h3', TRUE, NOW())`); // revoked rows do not count
+    // idempotent
+    expect((await runMigrations(p)).applied).toEqual([]);
+  });
 });

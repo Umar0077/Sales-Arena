@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getDbPool } from "@/database/client";
-import { resolvePublicSpinCaller, spinRequestAllowed } from "@/backend/auth/arena-device";
+import { spinRequestAllowed } from "@/backend/auth/arena-device";
+import { claimKey, requireSpinController, spinDenied } from "@/backend/auth/spin-controller";
 import { claimSpinStart, releaseSpinClaim } from "@/backend/spins/execute";
 import { SpinError } from "@/backend/spins/ledger";
 import { writeAudit, requestIp } from "@/backend/auth/guard";
@@ -14,13 +15,13 @@ const STATUS: Record<SpinError["code"], number> = {
   invalid_input: 400,
   no_prizes: 409,
   conflict: 409,
+  not_authorized: 403,
 };
 
 /**
- * Atomically claims a pending spin when any open Live Arena screen clicks "SPIN NOW".
- * Ensures only one screen can open the wheel & run the spin; immediately broadcasts
- * `spin.started` so all other screens clear the pending popup.
- * No display pairing is required.
+ * Atomically claims a pending spin when the authorized Spin Controller clicks "SPIN NOW".
+ * View-only screens are refused (401/403). The claim is keyed by the server-verified device plus a
+ * per-tab suffix, so two tabs of the same device cannot both start one spin.
  */
 export async function POST(req: NextRequest) {
   if (!spinRequestAllowed(req)) {
@@ -30,6 +31,8 @@ export async function POST(req: NextRequest) {
   if (!pool) {
     return NextResponse.json({ ok: false, reason: "Database unavailable." }, { status: 503 });
   }
+  const auth = await requireSpinController(req, "spin.start");
+  if (!auth.ok) return spinDenied(auth);
 
   let body: { userCode?: unknown; displayId?: unknown };
   try {
@@ -44,13 +47,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, reason: "Invalid agent code." }, { status: 400 });
   }
 
-  const actor = await resolvePublicSpinCaller(req, rawDisplayId);
-  const claimDisplayId = rawDisplayId || `${actor.kind}:${actor.id}`;
+  const actor = { kind: "device" as const, id: auth.deviceId, label: auth.label };
+  const claimDisplayId = claimKey(auth.deviceId, rawDisplayId);
 
   try {
-    const claim = await claimSpinStart(pool, { userCode, displayId: claimDisplayId });
+    const claim = await claimSpinStart(pool, { userCode, displayId: claimDisplayId, controllerDeviceId: auth.deviceId });
     await writeAudit(pool, {
-      adminId: actor.kind === "admin" ? actor.id : null,
+      adminId: null,
       actor: `${actor.kind}:${actor.label}`.slice(0, 128),
       action: "spins.claim_start",
       targetType: "agent",
@@ -62,7 +65,9 @@ export async function POST(req: NextRequest) {
     arenaBroadcaster.broadcast("spin.started", {
       userCode: claim.userCode,
       closerName: claim.closerName,
-      claimedBy: claim.claimedBy,
+      // Only the caller's own tab id goes to the other screens (so each tab can recognise its own claim);
+      // the server-side device id never leaves the server.
+      claimedBy: rawDisplayId,
       claimedAt: claim.claimedAt,
       available: claim.available,
       availableLeft: Math.max(0, claim.available - 1),
@@ -84,6 +89,8 @@ export async function DELETE(req: NextRequest) {
   }
   const pool = getDbPool();
   if (!pool) return NextResponse.json({ ok: false, reason: "Database unavailable." }, { status: 503 });
+  const auth = await requireSpinController(req, "spin.release");
+  if (!auth.ok) return spinDenied(auth);
 
   let body: { userCode?: unknown; displayId?: unknown };
   try {
@@ -96,8 +103,7 @@ export async function DELETE(req: NextRequest) {
   if (!/^[A-Z0-9:_.-]{1,64}$/.test(userCode)) {
     return NextResponse.json({ ok: false, reason: "Invalid agent code." }, { status: 400 });
   }
-  const actor = await resolvePublicSpinCaller(req, rawDisplayId);
-  const claimDisplayId = rawDisplayId || `${actor.kind}:${actor.id}`;
+  const claimDisplayId = claimKey(auth.deviceId, rawDisplayId);
   const res = await releaseSpinClaim(pool, { userCode, displayId: claimDisplayId });
   if (res.released) {
     arenaBroadcaster.broadcast("spin.released", { userCode, available: res.available });

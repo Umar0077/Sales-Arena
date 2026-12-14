@@ -28,6 +28,7 @@ export const MIGRATIONS = [
   { version: "013_spin_claim_lock", file: "013_spin_claim_lock.sql" },
   { version: "014_team_sales_targets", file: "014_team_sales_targets.sql" },
   { version: "015_daily_hero", file: "015_daily_hero.sql" },
+  { version: "016_spin_device_authorization", file: "016_spin_device_authorization.sql" },
 ];
 
 // Arbitrary constant: "sales_arena_migrate".

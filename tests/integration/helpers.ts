@@ -2,7 +2,9 @@ import { NextRequest } from "next/server";
 import { closeDbPool, getDbPool } from "@/database/client";
 import { runMigrations } from "@/database/migrate-core.mjs";
 import { hashPassword } from "@/backend/auth/password";
-import { csrfTokenFor, sessionCookieName } from "@/backend/auth/session";
+import { csrfTokenFor, sessionCookieName, sha256 } from "@/backend/auth/session";
+import { deviceCookieName } from "@/backend/auth/arena-device";
+import { randomBytes } from "node:crypto";
 
 export const ORIGIN = "http://arena.test";
 
@@ -77,4 +79,19 @@ export function sessionFrom(res: Response): { cookie: string; token: string; csr
   const m = set.match(new RegExp(`${sessionCookieName()}=([^;]+)`));
   if (!m) throw new Error("no session cookie");
   return { cookie: `${sessionCookieName()}=${m[1]}`, token: m[1], csrf: csrfTokenFor(m[1]) };
+}
+
+/**
+ * Registers an Arena screen directly in PostgreSQL (what the stream route does on first visit) and returns
+ * its credential cookie. `authorized: true` makes it the Spin Controller.
+ */
+export async function createScreen(o: { authorized?: boolean; label?: string; kind?: "screen" | "paired" } = {}) {
+  const token = randomBytes(32).toString("base64url");
+  const authorized = o.authorized === true;
+  const { rows } = await pool().query(
+    `INSERT INTO arena_devices (label, token_hash, kind, spin_authorized, spin_authorized_at, last_seen_at, paired_at)
+     VALUES ($1, $2, $3::varchar, $4::boolean, CASE WHEN $4::boolean THEN NOW() END, NOW(), CASE WHEN $3::varchar = 'paired' THEN NOW() END) RETURNING id`,
+    [o.label ?? "Test Screen", sha256(token), o.kind ?? "screen", authorized],
+  );
+  return { id: rows[0].id as string, token, cookie: `${deviceCookieName()}=${token}` };
 }

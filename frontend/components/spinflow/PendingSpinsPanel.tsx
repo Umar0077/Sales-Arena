@@ -6,10 +6,13 @@ import { useSpinBoardStore } from "@/frontend/stores/spin-board-store";
 import { useSpinFlowStore } from "@/frontend/stores/spin-flow-store";
 import { useSettingsStore } from "@/frontend/stores/settings-store";
 import { useArenaStore } from "@/frontend/stores/arena-store";
+import { useScreenAuthStore } from "@/frontend/stores/screen-auth-store";
 import { AgentEmoji } from "@/frontend/components/celebrations/AgentEmoji";
 import { displayId } from "@/frontend/live/display-id";
 import { useArenaTheme } from "@/frontend/theme/arena-theme";
 import { cn } from "@/shared/utils";
+
+const EMPTY_PENDING: never[] = [];
 
 const initialsOf = (name: string) =>
   name
@@ -27,7 +30,9 @@ const initialsOf = (name: string) =>
  */
 export function PendingSpinsPanel() {
   const { isChristmas } = useArenaTheme();
-  const pending = useSpinBoardStore((s) => s.pending);
+  const authorized = useScreenAuthStore((s) => s.authorized);
+  // Spectator screens never show actionable spin invitations (the server also returns none to them).
+  const pending = useSpinBoardStore((s) => (authorized ? s.pending : EMPTY_PENDING));
   const inProgress = useSpinBoardStore((s) => s.inProgress);
   const pendingLoaded = useSpinBoardStore((s) => s.pendingLoaded);
   const refreshPending = useSpinBoardStore((s) => s.refreshPending);

@@ -34,6 +34,7 @@ const CONFIG_EVENTS = [
 import { arenaBus } from "@/frontend/events/bus";
 import { noteReceived } from "@/frontend/live/latency";
 import { displayId } from "@/frontend/live/display-id";
+import { refreshScreenAuth, useScreenAuthStore } from "@/frontend/stores/screen-auth-store";
 import { openResilientStream } from "@/frontend/live/resilient-stream";
 import { getPeriodDateRange } from "@/shared/time/business";
 import { parseSaleTeam } from "@/shared/teams/celebration";
@@ -411,6 +412,29 @@ export function LiveApiSync() {
       void useSpinBoardStore.getState().refreshWinners();
     }, 0);
 
+    // Recovery for a missed authorization / revocation event: ask the server who this screen is. Coalesced and
+    // rate-limited (at most one read per 5 s from the focus-type triggers). Becoming the controller loads the
+    // pending list at once; losing it clears the list so spin controls disappear.
+    let authCheckAt = 0;
+    const recheckAuth = async (force = false) => {
+      if (!isMountedRef.current) return;
+      if (!force && Date.now() - authCheckAt < 5000) return;
+      authCheckAt = Date.now();
+      const r = await refreshScreenAuth();
+      if (r.changed) {
+        if (!useScreenAuthStore.getState().authorized) useSpinBoardStore.setState({ pending: [] });
+        void useSpinBoardStore.getState().refreshPending();
+      }
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void recheckAuth();
+    };
+    const onFocus = () => void recheckAuth();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onFocus);
+    void recheckAuth(true);
+
     // A validated sale, from the live stream or (missed there) from the background check: one popup and one
     // Arena Cub feeding, deduped by case id across both paths.
     const handleSale = (payload: Record<string, unknown>, via: "sse" | "sync") => {
@@ -526,7 +550,6 @@ export function LiveApiSync() {
             void syncCatalog();
             void fetchGlobalDisplay();
             void fetchArenaConfig();
-            void useSpinBoardStore.getState().refreshPending();
             void useSpinBoardStore.getState().refreshWinners();
             arenaBus.emit("cub:resync", {}, { broadcast: false });
             if (connectedOnce) arenaBus.emit("teams:updated", {}, { broadcast: false }); // reconnected: restore standings
@@ -538,6 +561,8 @@ export function LiveApiSync() {
             connectedOnce = true;
             try {
               const payload = JSON.parse(e.data);
+              useScreenAuthStore.getState().setAuth(Boolean(payload.screen?.authorized), payload.screen?.label ?? null);
+              void useSpinBoardStore.getState().refreshPending(); // after the push, so it is never judged stale
               // Show LIVE only once real data has actually loaded.
               if (payload.health?.status === "connected" && useArenaStore.getState().lastSyncAt) {
                 setApiStatus("connected", null);
@@ -702,6 +727,11 @@ export function LiveApiSync() {
               // The popup looks agents up by id; map the server's userCode to the live agent.
               const code = String(payload.userCode ?? "").toUpperCase();
               if (!code) return;
+              // View-only screens never get the actionable "you earned a spin" flow (the server refuses their spins anyway).
+              if (!useScreenAuthStore.getState().authorized) {
+                scheduleLiveSync(600);
+                return;
+              }
               // One popup per ledger transaction, even if the event arrives twice.
               const eventKey = String(payload.eventId ?? "");
               if (eventKey) {
@@ -732,6 +762,25 @@ export function LiveApiSync() {
               });
             } catch (err) {
               console.error("[LiveApiSync] Failed to process spin unlock event", err);
+            }
+          });
+
+          // Targeted to THIS screen only by the server: authorization changes and the one-time device code.
+          eventSource.addEventListener("arena.screen.authorization", (e) => {
+            try {
+              const p = JSON.parse((e as MessageEvent).data);
+              useScreenAuthStore.getState().setAuth(Boolean(p.authorized), p.label ?? null);
+            } catch {
+              /* ignore */
+            }
+            void useSpinBoardStore.getState().refreshPending();
+          });
+          eventSource.addEventListener("arena.spin.pairing_code", (e) => {
+            try {
+              const p = JSON.parse((e as MessageEvent).data);
+              if (typeof p.code === "string") useScreenAuthStore.getState().showCode(p.code, Number(p.popupMs) || 5000);
+            } catch {
+              /* ignore */
             }
           });
 
@@ -825,6 +874,9 @@ export function LiveApiSync() {
 
     return () => {
       isMountedRef.current = false;
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onFocus);
       document.removeEventListener("visibilitychange", onWake);
       window.removeEventListener("focus", onWake);
       clearTimeout(initialCheck);

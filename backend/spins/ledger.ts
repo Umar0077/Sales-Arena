@@ -19,7 +19,7 @@ import {
 
 export class SpinError extends Error {
   constructor(
-    public code: "agent_not_found" | "insufficient_credits" | "invalid_input" | "no_prizes" | "conflict",
+    public code: "agent_not_found" | "insufficient_credits" | "invalid_input" | "no_prizes" | "conflict" | "not_authorized",
     message: string,
   ) {
     super(message);

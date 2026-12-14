@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { useArenaStore } from "./arena-store";
 import { useSpinFlowStore } from "./spin-flow-store";
+import { useScreenAuthStore } from "./screen-auth-store";
 
 export interface PendingSpinAgent {
   user_code: string;
@@ -67,10 +68,14 @@ export const useSpinBoardStore = create<SpinBoardState>()((set) => ({
     }),
   refreshPending: async () => {
     try {
+      const readToken = useScreenAuthStore.getState().beginRead();
       const res = await fetch("/api/arena/spin/pending", { cache: "no-store", credentials: "same-origin" });
       const j = await res.json().catch(() => null);
       if (res.ok && j?.ok && Array.isArray(j.pending)) {
         const nextPending = j.pending as PendingSpinAgent[];
+        // A stale answer (a revocation/authorization event arrived while this was in flight) is dropped, and so is its list.
+        // The list is kept only if it agrees with what this screen now knows about itself.
+        if (!useScreenAuthStore.getState().applyRead(readToken, Boolean(j.authorized)) && useScreenAuthStore.getState().authorized !== Boolean(j.authorized)) return;
         set((s) => ({
           pending: nextPending,
           inProgress: Array.isArray(j.inProgress) ? (j.inProgress as InProgressSpin[]) : [],

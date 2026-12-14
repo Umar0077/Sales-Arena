@@ -11,6 +11,7 @@ import { useSpinBoardStore } from "@/frontend/stores/spin-board-store";
 import { useSpinFlowStore } from "@/frontend/stores/spin-flow-store";
 import { useArenaStore } from "@/frontend/stores/arena-store";
 import { useSettingsStore } from "@/frontend/stores/settings-store";
+import { useScreenAuthStore } from "@/frontend/stores/screen-auth-store";
 
 describe("parsePrize 0–1 relative weight validation", () => {
   it("accepts 0 and 0–1 fractional relative weights", () => {
@@ -51,6 +52,7 @@ describe("PendingSpinsPanel, RecentSpinWinners & Admin PreviewTab", () => {
     el = document.createElement("div");
     document.body.appendChild(el);
     useSpinFlowStore.getState().clear();
+    useScreenAuthStore.setState({ authorized: true, label: "Office Main TV", code: null }); // these cases model the authorized Spin Controller screen
     useSettingsStore.setState({ arenaEnabled: true, spinFeatureEnabled: true, spinFlowEnabled: true });
   });
 
@@ -211,7 +213,7 @@ describe("PendingSpinsPanel, RecentSpinWinners & Admin PreviewTab", () => {
       if (String(url).includes("/api/arena/spin/start")) {
         return Promise.resolve(new Response(JSON.stringify({ ok: false, code: "conflict", reason: "Another screen claimed it" }), { status: 409 }));
       }
-      return Promise.resolve(new Response(JSON.stringify({ ok: true, pending: [], inProgress: [] }), { status: 200 }));
+      return Promise.resolve(new Response(JSON.stringify({ ok: true, authorized: true, pending: [], inProgress: [] }), { status: 200 }));
     });
     vi.stubGlobal("fetch", fetchConflict);
 

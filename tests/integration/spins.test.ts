@@ -18,9 +18,10 @@ import { DELETE as revokeDevice } from "@/app/api/admin/devices/[id]/route";
 import { POST as allocateApi } from "@/app/api/admin/spins/allocate/route";
 import { POST as login } from "@/app/api/admin/auth/login/route";
 import { deviceCookieName } from "@/backend/auth/arena-device";
-import { createAdmin, createAgent, pool, req, resetDatabase, restartPool, sessionFrom } from "./helpers";
+import { createAdmin, createAgent, createScreen, pool, req, resetDatabase, restartPool, sessionFrom } from "./helpers";
 
 let admin: { id: string };
+let ctl: Awaited<ReturnType<typeof createScreen>>; // the authorized Spin Controller screen
 const key = (s: string) => `test-key-${s}-${Math.random().toString(36).slice(2, 10)}`;
 const balance = async (u: string) => (await pool().query(`SELECT available FROM spin_credits WHERE user_code = $1`, [u])).rows[0]?.available ?? 0;
 
@@ -42,6 +43,7 @@ describe("spin ledger", () => {
     );
     await createAgent("AL1", "Ali Khan");
     await createAgent("BO2", "Bo Lee");
+    ctl = await createScreen({ authorized: true, label: "Office Main TV" });
   });
 
   it("manual allocation writes the balance, an immutable ledger row, an allocation row and an audit entry", async () => {
@@ -125,51 +127,46 @@ describe("spin ledger", () => {
     expect((await pool().query(`SELECT quantity FROM rewards_catalog WHERE id = 'rw_limited'`)).rows[0].quantity).toBe(0);
   });
 
-  it("empty Displays list does not block spin flow: same-origin open screens can claim, spin, and complete without pairing, while cross-site requests stay blocked", async () => {
+  it("only the authorized Spin Controller can spin: anonymous, view-only, admin-session-only and cross-site callers are refused; legacy pairing still works but grants no spin permission", async () => {
     await addPrize("rw_a");
     await allocateManualSpins(pool(), { userCode: "AL1", quantity: 3, reason: "API", idempotencyKey: key("api"), adminId: admin.id });
-    const body = { userCode: "AL1", idempotencyKey: key("x"), displayId: "unpaired-tv-1" };
+    const body = () => ({ userCode: "AL1", idempotencyKey: key("x"), displayId: "tv-1" });
 
-    // Displays list (arena_devices) is completely empty.
-    expect((await pool().query(`SELECT COUNT(*)::int AS n FROM arena_devices`)).rows[0].n).toBe(0);
+    // Status is public read-only data; `authorized` tells the truth per caller.
+    expect(await (await spinStatusApi(req("/api/arena/spin/status?userCode=AL1"))).json()).toMatchObject({ ok: true, authorized: false, available: 3 });
+    expect(await (await spinStatusApi(req("/api/arena/spin/status?userCode=AL1", { cookie: ctl.cookie }))).json()).toMatchObject({ ok: true, authorized: true, available: 3 });
 
-    // Status endpoint authorizes open public screens automatically without pairing.
-    const statusJson = await (await spinStatusApi(req("/api/arena/spin/status?userCode=AL1"))).json();
-    expect(statusJson).toMatchObject({ ok: true, authorized: true, available: 3 });
+    // Anonymous (no credential) -> 401. Registered but view-only -> 403. Neither spends a credit.
+    expect((await spinApi(req("/api/arena/spin", { method: "POST", body: body() }))).status).toBe(401);
+    const viewOnly = await createScreen({ label: "Secondary TV" });
+    expect((await spinApi(req("/api/arena/spin", { method: "POST", body: body(), cookie: viewOnly.cookie }))).status).toBe(403);
+    // A signed-in admin session is NOT a spin credential on the public arena endpoints.
+    const sess = sessionFrom(await login(req("/api/admin/auth/login", { method: "POST", body: { email: "owner@example.com", password: "Correct-Horse-Battery-9" } })));
+    expect((await spinApi(req("/api/arena/spin", { method: "POST", body: body(), cookie: sess.cookie }))).status).toBe(401);
+    // A guessed / forged credential is just as anonymous.
+    expect((await spinApi(req("/api/arena/spin", { method: "POST", body: body(), cookie: `${deviceCookieName()}=${"A".repeat(43)}` }))).status).toBe(401);
+    expect(await balance("AL1")).toBe(3);
 
-    // Cross-site abuse is still blocked (403).
-    const crossSite = await spinApi(req("/api/arena/spin", { method: "POST", body, origin: "https://evil.example" }));
-    expect(crossSite.status).toBe(403);
+    // Cross-site abuse stays blocked even with the controller's cookie.
+    expect((await spinApi(req("/api/arena/spin", { method: "POST", body: body(), cookie: ctl.cookie, origin: "https://evil.example" }))).status).toBe(403);
 
-    // Same-origin unpaired Live Arena display (no sa_display cookie, no admin cookie) executes spin cleanly!
-    const okUnpaired = await spinApi(req("/api/arena/spin", { method: "POST", body }));
-    expect(okUnpaired.status).toBe(200);
+    // The authorized controller spins.
+    expect((await spinApi(req("/api/arena/spin", { method: "POST", body: body(), cookie: ctl.cookie }))).status).toBe(200);
     expect(await balance("AL1")).toBe(2);
 
-    // Optional pairing workflow still works if an admin pairs a display, and a paired display can also spin.
-    const sess = sessionFrom(await login(req("/api/admin/auth/login", { method: "POST", body: { email: "owner@example.com", password: "Correct-Horse-Battery-9" } })));
+    // Legacy /pair flow keeps working, but a paired display has NO spin permission until authorized.
     const created = await (await createDevice(req("/api/admin/devices", { method: "POST", cookie: sess.cookie, csrf: sess.csrf, body: { label: "Floor TV" } }))).json();
     expect(created.code).toMatch(/^[A-Z2-9]{8}$/);
     const paired = await pairApi(req("/api/arena/device/pair", { method: "POST", body: { code: created.code } }));
     expect(paired.status).toBe(200);
     const devCookie = `${deviceCookieName()}=${paired.headers.get("set-cookie")!.match(new RegExp(`${deviceCookieName()}=([^;]+)`))![1]}`;
     expect((await pairApi(req("/api/arena/device/pair", { method: "POST", body: { code: created.code } }))).status).toBe(400);
+    expect((await spinApi(req("/api/arena/spin", { method: "POST", body: body(), cookie: devCookie }))).status).toBe(403);
+    expect(await balance("AL1")).toBe(2);
 
-    const okPaired = await spinApi(req("/api/arena/spin", { method: "POST", body: { userCode: "AL1", idempotencyKey: key("y") }, cookie: devCookie }));
-    expect(okPaired.status).toBe(200);
-    expect(await balance("AL1")).toBe(1);
-
-    // Revoking optional device still allows admin or same-origin open arena screens to spin.
-    const rev = await revokeDevice(req(`/api/admin/devices/${created.id}`, { method: "DELETE", cookie: sess.cookie, csrf: sess.csrf }), {
-      params: Promise.resolve({ id: created.id }),
-    });
+    // Revoking the paired display (legacy Displays tab) still works.
+    const rev = await revokeDevice(req(`/api/admin/devices/${created.id}`, { method: "DELETE", cookie: sess.cookie, csrf: sess.csrf }), { params: Promise.resolve({ id: created.id }) });
     expect(rev.status).toBe(200);
-
-    const byAdmin = await spinApi(req("/api/arena/spin", { method: "POST", body: { userCode: "AL1", idempotencyKey: key("z") }, cookie: sess.cookie }));
-    expect(byAdmin.status).toBe(200);
-    const none = await spinApi(req("/api/arena/spin", { method: "POST", body: { userCode: "AL1", idempotencyKey: key("w") }, cookie: sess.cookie }));
-    expect(none.status).toBe(409);
-    expect(await balance("AL1")).toBe(0);
   });
 
   it("multi-screen broadcast & atomic claim: manual and automatic unlocks reach all arena SSE streams; one screen claims (spin.started), others clear and are blocked", async () => {
@@ -208,46 +205,50 @@ describe("spin ledger", () => {
 
     // 2. Concurrent atomic claim: tv-1 and tv-2 click "SPIN NOW" at the same instant -> 1 wins (200), 1 loses (409).
     const [claimA, claimB] = await Promise.all([
-      spinStartApi(req("/api/arena/spin/start", { method: "POST", body: { userCode: "AL1", displayId: "tv-1" } })),
-      spinStartApi(req("/api/arena/spin/start", { method: "POST", body: { userCode: "AL1", displayId: "tv-2" } })),
+      spinStartApi(req("/api/arena/spin/start", { method: "POST", cookie: ctl.cookie, body: { userCode: "AL1", displayId: "tv-1" } })),
+      spinStartApi(req("/api/arena/spin/start", { method: "POST", cookie: ctl.cookie, body: { userCode: "AL1", displayId: "tv-2" } })),
     ]);
     expect([claimA.status, claimB.status].sort()).toEqual([200, 409]);
     const winnerBody = claimA.status === 200 ? await claimA.json() : await claimB.json();
+    // Claims are keyed by the server-verified device + the tab, so two tabs of one device also exclude each other.
     const winnerTv = winnerBody.claimedBy as string;
-    const loserTv = winnerTv === "tv-1" ? "tv-2" : "tv-1";
+    expect(winnerTv.startsWith(`${ctl.id}:`)).toBe(true);
+    const winnerTab = winnerTv.split(":").pop() as string;
+    const loserTv = winnerTab === "tv-1" ? "tv-2" : "tv-1";
 
     // Both streams receive spin.started with the winning displayId so non-winning screens immediately clear the popup.
     const [start1, start2] = await Promise.all([readChunk(r1), readChunk(r2)]);
     expect(start1).toContain("event: spin.started");
-    expect(start1).toContain(`"claimedBy":"${winnerTv}"`);
+    expect(start1).toContain(`"claimedBy":"${winnerTab}"`);
+    expect(start1).not.toContain(ctl.id); // the device id is never broadcast
     expect(start2).toContain("event: spin.started");
-    expect(start2).toContain(`"claimedBy":"${winnerTv}"`);
+    expect(start2).toContain(`"claimedBy":"${winnerTab}"`);
 
     // Shared pending endpoint also reflects 0 unclaimed credits so reloading another TV stays cleared.
-    const pendAfterClaim = await (await pendingApi(req("/api/arena/spin/pending"))).json();
+    const pendAfterClaim = await (await pendingApi(req("/api/arena/spin/pending", { cookie: ctl.cookie }))).json();
     expect(pendAfterClaim.pending).toEqual([]);
 
     // The losing TV cannot spin directly either (409 conflict).
-    const loserAttempt = await spinApi(req("/api/arena/spin", { method: "POST", body: { userCode: "AL1", idempotencyKey: key("lose"), displayId: loserTv } }));
+    const loserAttempt = await spinApi(req("/api/arena/spin", { method: "POST", body: { userCode: "AL1", idempotencyKey: key("lose"), displayId: loserTv }, cookie: ctl.cookie }));
     expect(loserAttempt.status).toBe(409);
 
     // Releasing before spinning returns the pending credit cleanly (and broadcasts spin.released).
-    const rel = await (await spinReleaseApi(req("/api/arena/spin/start", { method: "DELETE", body: { userCode: "AL1", displayId: winnerTv } }))).json();
+    const rel = await (await spinReleaseApi(req("/api/arena/spin/start", { method: "DELETE", cookie: ctl.cookie, body: { userCode: "AL1", displayId: winnerTab } }))).json();
     expect(rel).toMatchObject({ ok: true, released: true, available: 1 });
     const [rel1, rel2] = await Promise.all([readChunk(r1), readChunk(r2)]);
     expect(rel1).toContain("event: spin.released");
     expect(rel2).toContain("event: spin.released");
 
     // Re-claim from tv-2, execute, and complete -> broadcasts spin.completed to both streams.
-    const claim2 = await spinStartApi(req("/api/arena/spin/start", { method: "POST", body: { userCode: "AL1", displayId: "tv-2" } }));
+    const claim2 = await spinStartApi(req("/api/arena/spin/start", { method: "POST", cookie: ctl.cookie, body: { userCode: "AL1", displayId: "tv-2" } }));
     expect(claim2.status).toBe(200);
     await Promise.all([readChunk(r1), readChunk(r2)]); // drain spin.started
 
-    const execRes = await (await spinApi(req("/api/arena/spin", { method: "POST", body: { userCode: "AL1", idempotencyKey: key("win"), claimOnly: true, displayId: "tv-2" } }))).json();
+    const execRes = await (await spinApi(req("/api/arena/spin", { method: "POST", body: { userCode: "AL1", idempotencyKey: key("win"), claimOnly: true, displayId: "tv-2" }, cookie: ctl.cookie }))).json();
     expect(execRes.ok).toBe(true);
     await Promise.all([readChunk(r1), readChunk(r2)]); // drain spin.in_progress
 
-    const compRes = await (await spinCompleteApi(req("/api/arena/spin/complete", { method: "POST", body: { spinId: execRes.spinId, displayId: "tv-2" } }))).json();
+    const compRes = await (await spinCompleteApi(req("/api/arena/spin/complete", { method: "POST", body: { spinId: execRes.spinId, displayId: "tv-2" }, cookie: ctl.cookie }))).json();
     expect(compRes.ok).toBe(true);
     const [comp1, comp2] = await Promise.all([readChunk(r1), readChunk(r2)]);
     expect(comp1).toContain("event: spin.completed");
@@ -340,13 +341,13 @@ describe("spin ledger", () => {
     expect(await balance("AL1")).toBe(2);
 
     // Pending API shows AL1 with 2 spins.
-    const pendRes = await (await pendingApi(req("/api/arena/spin/pending"))).json();
+    const pendRes = await (await pendingApi(req("/api/arena/spin/pending", { cookie: ctl.cookie }))).json();
     expect(pendRes.ok).toBe(true);
     expect(pendRes.pending).toEqual([expect.objectContaining({ user_code: "AL1", available: 2 })]);
 
     // Execute one spin → recent-winners API records it permanently, pending drops to 1.
     await addPrize("rw_cash", null, 1);
-    await spinApi(req("/api/arena/spin", { method: "POST", body: { userCode: "AL1", idempotencyKey: key("sp1") }, cookie: sess.cookie }));
+    await spinApi(req("/api/arena/spin", { method: "POST", body: { userCode: "AL1", idempotencyKey: key("sp1") }, cookie: ctl.cookie }));
     const winRes = await (await winnersApi()).json();
     expect(winRes.ok).toBe(true);
     expect(winRes.winners).toHaveLength(1);
@@ -524,8 +525,8 @@ describe("spin ledger", () => {
 
     // Two simultaneous claimOnly requests for 1 credit → 1 succeeds, 1 gets 409 insufficient_credits.
     const [c1, c2] = await Promise.all([
-      spinApi(req("/api/arena/spin", { method: "POST", cookie: sess.cookie, body: { userCode: "AL1", idempotencyKey: key("c1"), claimOnly: true } })),
-      spinApi(req("/api/arena/spin", { method: "POST", cookie: sess.cookie, body: { userCode: "AL1", idempotencyKey: key("c2"), claimOnly: true } })),
+      spinApi(req("/api/arena/spin", { method: "POST", cookie: ctl.cookie, body: { userCode: "AL1", idempotencyKey: key("c1"), claimOnly: true } })),
+      spinApi(req("/api/arena/spin", { method: "POST", cookie: ctl.cookie, body: { userCode: "AL1", idempotencyKey: key("c2"), claimOnly: true } })),
     ]);
     const statuses = [c1.status, c2.status].sort();
     expect(statuses).toEqual([200, 409]);
@@ -533,11 +534,11 @@ describe("spin ledger", () => {
     expect(await balance("AL1")).toBe(0);
 
     // Pending API lists the in-progress spin for other TVs.
-    const pend = await (await pendingApi(req("/api/arena/spin/pending"))).json();
+    const pend = await (await pendingApi(req("/api/arena/spin/pending", { cookie: ctl.cookie }))).json();
     expect(pend.inProgress).toEqual([expect.objectContaining({ spin_id: okClaim.spinId, user_code: "AL1" })]);
 
     // Interrupted spin recovery: completing twice is idempotent and yields 1 completed spin_results row.
-    const fin1 = await (await spinCompleteApi(req("/api/arena/spin/complete", { method: "POST", cookie: sess.cookie, body: { spinId: okClaim.spinId } }))).json();
+    const fin1 = await (await spinCompleteApi(req("/api/arena/spin/complete", { method: "POST", cookie: ctl.cookie, body: { spinId: okClaim.spinId } }))).json();
     const fin2 = await completeSpin(pool(), { spinId: okClaim.spinId });
     expect(fin1).toMatchObject({ ok: true, replayed: false, spinId: okClaim.spinId });
     expect(fin2).toMatchObject({ replayed: true, spinId: okClaim.spinId });

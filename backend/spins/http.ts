@@ -7,6 +7,7 @@ const STATUS: Record<SpinError["code"], number> = {
   invalid_input: 400,
   no_prizes: 409,
   conflict: 409,
+  not_authorized: 403,
 };
 
 /** Maps known errors to clear responses; anything else becomes a safe 503 ("nothing was saved"). */

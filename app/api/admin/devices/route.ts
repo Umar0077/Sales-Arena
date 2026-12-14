@@ -14,6 +14,7 @@ export async function GET(req: NextRequest) {
       `SELECT d.id, d.label, d.paired_at, d.last_seen_at, d.revoked_at, d.pairing_expires_at, d.created_at, u.email AS created_by_email,
               (d.pairing_code_hash IS NOT NULL AND d.pairing_expires_at > NOW()) AS awaiting_pairing
          FROM arena_devices d LEFT JOIN admin_users u ON u.id = d.created_by
+        WHERE d.kind = 'paired'
         ORDER BY d.created_at DESC`,
     );
     return NextResponse.json({ ok: true, devices: rows }, { headers: { "Cache-Control": "no-store" } });

@@ -12,7 +12,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   if (!/^[0-9a-f-]{36}$/i.test(id)) return jsonError(400, "Invalid display id.");
   try {
     const res = await auth.pool.query(
-      `UPDATE arena_devices SET revoked_at = NOW(), token_hash = NULL, pairing_code_hash = NULL WHERE id = $1 AND revoked_at IS NULL RETURNING label`,
+      `UPDATE arena_devices SET revoked_at = NOW(), token_hash = NULL, pairing_code_hash = NULL, spin_authorized = FALSE, spin_authorized_at = NULL WHERE id = $1 AND revoked_at IS NULL RETURNING label`,
       [id],
     );
     if (!res.rowCount) return jsonError(404, "Display not found or already revoked.");

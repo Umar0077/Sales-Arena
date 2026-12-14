@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getDbPool } from "@/database/client";
 import { ensureSpinClaimColumns, recoverStaleSpins } from "@/backend/spins/execute";
+import { resolveScreen } from "@/backend/auth/spin-controller";
 
 export const dynamic = "force-dynamic";
 
@@ -8,18 +9,23 @@ export const dynamic = "force-dynamic";
  * Returns every agent with at least one unclaimed pending (unconsumed) spin credit.
  * Used by the Live Arena on mount, after spin.unlocked / spin.started / spin.completed
  * events, and on reconnect/reload so all screens stay synchronized.
- * No pairing or auth required: every open Live Arena screen is eligible.
+ * Actionable pending spins are returned ONLY to the authorized Spin Controller screen; every other
+ * caller is a spectator and receives an empty `pending` list (it still sees "spin in progress" status).
  */
-export async function GET(_req: NextRequest) {
+export async function GET(req: NextRequest) {
   const pool = getDbPool();
   if (!pool)
     return NextResponse.json({ ok: false, error: "Database not configured." }, { status: 503 });
 
   try {
+    const screen = await resolveScreen(req).catch(() => null);
+    const authorized = Boolean(screen?.spinAuthorized);
     await ensureSpinClaimColumns(pool);
     await recoverStaleSpins(pool, 90).catch(() => []);
     const [{ rows: pending }, { rows: inProgress }] = await Promise.all([
-      pool.query<{
+      !authorized
+        ? Promise.resolve({ rows: [] as { user_code: string; agent_id: string; name: string; available: number }[] })
+        : pool.query<{
         user_code: string;
         agent_id: string;
         name: string;
@@ -55,7 +61,7 @@ export async function GET(_req: NextRequest) {
       ),
     ]);
     return NextResponse.json(
-      { ok: true, pending, inProgress, serverTime: new Date().toISOString() },
+      { ok: true, authorized, pending, inProgress, serverTime: new Date().toISOString() },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (err) {

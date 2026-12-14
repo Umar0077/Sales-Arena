@@ -2,7 +2,7 @@ import { test, expect, type APIRequestContext, type BrowserContext } from "@play
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
 import pg from "pg";
-import { liveDataConfigured } from "./helpers";
+import { authorizeSpinController, liveDataConfigured, setSpinAuthorizedSilently } from "./helpers";
 
 /** Fixture agent straight in the local DEV database; refuses any database not named *_dev. */
 async function createDevAgent(userCode: string, name: string): Promise<boolean> {
@@ -69,7 +69,8 @@ test.describe("spin rewards", () => {
     if (!(catalog.prizes ?? []).some((p: { title: string; active: boolean }) => p.title === "E2E Prize" && p.active))
       await api.post("/api/admin/catalog", { headers, data: { title: "E2E Prize", icon: "gift", color: "#FFC857", weight: 1, quantity: null } });
 
-    // The Live Arena display (this browser has an admin session, so it may spin).
+    // The Live Arena display: this browser is the authorized Spin Controller (an admin session alone cannot spin).
+    test.skip(!(await authorizeSpinController(context, baseURL!)), "Needs the local sales_arena_dev database.");
     await page.goto("/");
     await expect(page.getByRole("region", { name: "Leaderboard" })).toBeVisible({ timeout: 45_000 });
     await page.waitForTimeout(1500); // live stream connected
@@ -113,6 +114,7 @@ test.describe("spin rewards", () => {
     if (!(catalog.prizes ?? []).some((p: { title: string; active: boolean }) => p.title === "E2E Prize" && p.active))
       await api.post("/api/admin/catalog", { headers, data: { title: "E2E Prize", icon: "gift", color: "#FFC857", weight: 1, quantity: null } });
 
+    test.skip(!(await authorizeSpinController(context, baseURL!)), "Needs the local sales_arena_dev database.");
     await page.goto("/");
     await expect(page.getByRole("region", { name: "Leaderboard" })).toBeVisible({ timeout: 45_000 });
     // Switch to Weekly Arena before allocation
@@ -152,7 +154,7 @@ test.describe("spin rewards", () => {
     expect((await spinStatus(api, code)).available).toBe(0);
   });
 
-  test("two-TV isolation: pre-existing pending credits appear on both TVs on load; Spin Now opens wheel only on TV 1 and clears TV 2 on completion", async ({ context, page: tv1, baseURL }) => {
+  test("two tabs of the authorized controller: pending credits appear on both on load; Spin Now opens the wheel only in tab 1 and clears tab 2 on completion", async ({ context, page: tv1, baseURL }) => {
     test.skip(!(await liveDataConfigured(tv1)), "Needs the live server with the dev database.");
     test.setTimeout(120_000);
     const headers = await adminHeaders(context, baseURL!);
@@ -171,7 +173,8 @@ test.describe("spin rewards", () => {
     });
     expect(alloc.ok()).toBe(true);
 
-    const tv2 = await context.newPage();
+    test.skip(!(await authorizeSpinController(context, baseURL!)), "Needs the local sales_arena_dev database.");
+    const tv2 = await context.newPage(); // same browser credential => same device, a second tab
     await Promise.all([tv1.goto("/"), tv2.goto("/")]);
     await expect(tv1.getByRole("region", { name: "Leaderboard" })).toBeVisible({ timeout: 45_000 });
     await expect(tv2.getByRole("region", { name: "Leaderboard" })).toBeVisible({ timeout: 45_000 });
@@ -196,7 +199,7 @@ test.describe("spin rewards", () => {
     await tv2.close();
   });
 
-  test("pairing-free multi-TV sync: empty Displays list never blocks spins; Spin Now claims atomically for TV 2 and immediately clears TV 1", async ({ browser, context: adminContext, baseURL }) => {
+  test("controller vs view-only: a view-only TV shows no spin popup or button and is refused by the API; the authorized TV spins and the view-only TV stays a spectator", async ({ browser, context: adminContext, baseURL }) => {
     test.skip(!(await liveDataConfigured(await adminContext.newPage())), "Needs the live server with the dev database.");
     test.setTimeout(120_000);
     const headers = await adminHeaders(adminContext, baseURL!);
@@ -208,10 +211,11 @@ test.describe("spin rewards", () => {
     if (!(catalog.prizes ?? []).some((p: { title: string; active: boolean }) => p.title === "E2E Prize" && p.active))
       await api.post("/api/admin/catalog", { headers, data: { title: "E2E Prize", icon: "gift", color: "#FFC857", weight: 1, quantity: null } });
 
-    // Create two genuinely separate, UNPAIRED browser contexts (no pairing cookie, no admin session).
+    // Two genuinely separate browser contexts: TV 1 is view-only (no credential), TV 2 is the authorized Spin Controller.
     const tv1Context = await browser.newContext({ baseURL });
     const tv2Context = await browser.newContext({ baseURL });
     try {
+      test.skip(!(await authorizeSpinController(tv2Context, baseURL!, "E2E Main TV")), "Needs the local sales_arena_dev database.");
       const tv1Page = await tv1Context.newPage();
       const tv2Page = await tv2Context.newPage();
       await tv1Page.setViewportSize({ width: 1920, height: 1080 });
@@ -219,28 +223,34 @@ test.describe("spin rewards", () => {
       await expect(tv1Page.getByRole("region", { name: "Leaderboard" })).toBeVisible({ timeout: 45_000 });
       await expect(tv2Page.getByRole("region", { name: "Leaderboard" })).toBeVisible({ timeout: 45_000 });
 
-      // Admin allocates 1 spin → BOTH unpaired TV contexts receive the popup & pending panel without pairing.
       const alloc = await api.post("/api/admin/spins/allocate", {
         headers,
-        data: { userCode: code, quantity: 1, reason: "Multi-context unpaired E2E", idempotencyKey: `e2ectx-${randomUUID()}` },
+        data: { userCode: code, quantity: 1, reason: "Controller vs view-only E2E", idempotencyKey: `e2ectx-${randomUUID()}` },
       });
       expect(alloc.ok()).toBe(true);
 
-      const tv1Dialog = tv1Page.getByRole("dialog", { name: /CONGRATULATIONS, SEPARATE/i });
+      // Only the controller gets the actionable popup; the view-only TV keeps showing the normal Arena.
       const tv2Dialog = tv2Page.getByRole("dialog", { name: /CONGRATULATIONS, SEPARATE/i });
-      await expect(tv1Dialog).toBeVisible({ timeout: 15_000 });
       await expect(tv2Dialog).toBeVisible({ timeout: 15_000 });
+      await tv1Page.waitForTimeout(2000);
+      await expect(tv1Page.getByRole("dialog", { name: /CONGRATULATIONS, SEPARATE/i })).toHaveCount(0);
+      await expect(tv1Page.getByTestId(`pending-spin-${code}`)).toHaveCount(0);
+      await expect(tv1Page.getByRole("button", { name: "SPIN NOW" })).toHaveCount(0);
+      await expect(tv1Page.getByRole("region", { name: "Leaderboard" })).toBeVisible();
 
-      // Refresh TV 1 -> persistent SPIN AVAILABLE invitation remains across reload.
-      await tv1Page.reload();
-      await expect(tv1Page.getByTestId(`pending-spin-${code}`)).toBeVisible({ timeout: 15_000 });
+      // Direct API bypass from the view-only browser is refused and spends nothing.
+      const origin = new URL(baseURL!).origin;
+      const bypass = await tv1Context.request.post("/api/arena/spin", { headers: { Origin: origin }, data: { userCode: code, idempotencyKey: `e2e-bypass-${randomUUID()}` } });
+      expect([401, 403]).toContain(bypass.status());
+      expect((await tv1Context.request.post("/api/arena/spin/start", { headers: { Origin: origin }, data: { userCode: code, displayId: "x" } })).status()).toBeGreaterThanOrEqual(401);
+      expect((await spinStatus(api, code)).available).toBe(1);
 
-      // Click SPIN NOW inside the popup on unpaired TV 2 → claims atomically, opens wheel ONLY on TV 2,
-      // and immediately clears TV 1's popup & pending invitation.
-      await tv2Dialog.getByRole("button", { name: "SPIN NOW" }).click();
+      // The controller spins, and survives a refresh without re-authorizing.
+      await tv2Page.reload();
+      await expect(tv2Page.getByTestId(`pending-spin-${code}`)).toBeVisible({ timeout: 15_000 });
+      await tv2Page.getByTestId(`pending-spin-cta-${code}`).click();
       await expect(tv2Page.getByTestId("spin-agent-name")).toHaveText("Separate TV Closer", { timeout: 15_000 });
       await expect(tv1Page.getByTestId("spin-button")).toHaveCount(0);
-      await expect(tv1Page.getByTestId(`pending-spin-${code}`)).toHaveCount(0, { timeout: 10_000 });
 
       const spinResp = tv2Page.waitForResponse((r) => r.url().endsWith("/api/arena/spin") && r.request().method() === "POST");
       await tv2Page.getByTestId("spin-button").click();
@@ -248,9 +258,51 @@ test.describe("spin rewards", () => {
       await expect(tv2Page.locator("[data-reveal-state]")).toBeVisible({ timeout: 30_000 });
 
       expect((await spinStatus(api, code)).available).toBe(0);
+      await expect(tv1Page.getByRole("region", { name: "Leaderboard" })).toBeVisible(); // spectator keeps working
     } finally {
       await tv1Context.close();
       await tv2Context.close();
+    }
+  });
+
+  test("missed events: authorization and revocation made behind the screen's back are picked up on focus/visibility, with no refresh", async ({ browser, context: adminContext, baseURL }) => {
+    test.skip(!(await liveDataConfigured(await adminContext.newPage())), "Needs the live server with the dev database.");
+    test.setTimeout(120_000);
+    const headers = await adminHeaders(adminContext, baseURL!);
+    const api = adminContext.request;
+    const code = `E2EMS${Date.now().toString(36).toUpperCase()}`;
+    test.skip(!(await createDevAgent(code, "Missed Event Closer")), "Needs the local sales_arena_dev database.");
+
+    const tvContext = await browser.newContext({ baseURL });
+    try {
+      const deviceId = await authorizeSpinController(tvContext, baseURL!, "E2E Recovery TV", false); // starts VIEW-ONLY
+      test.skip(!deviceId, "Needs the local sales_arena_dev database.");
+      const tv = await tvContext.newPage();
+      await tv.goto("/");
+      await expect(tv.getByRole("region", { name: "Leaderboard" })).toBeVisible({ timeout: 45_000 });
+      await api.post("/api/admin/spins/allocate", { headers, data: { userCode: code, quantity: 1, reason: "Missed event E2E", idempotencyKey: `e2ems-${randomUUID()}` } });
+      await tv.waitForTimeout(2500);
+      await expect(tv.getByTestId(`pending-spin-${code}`)).toHaveCount(0); // spectator: nothing actionable
+
+      // Authorization with NO event reaching the browser; the TV recovers when it regains focus.
+      await setSpinAuthorizedSilently(deviceId!, true);
+      await tv.waitForTimeout(5200); // focus-triggered reads are rate-limited to one per 5 s
+      await tv.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect(tv.getByTestId(`pending-spin-${code}`)).toBeVisible({ timeout: 10_000 });
+
+      // Revocation with NO event: spin controls disappear again on the next visibility change.
+      await setSpinAuthorizedSilently(deviceId!, false);
+      await tv.waitForTimeout(5200);
+      await tv.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await expect(tv.getByTestId(`pending-spin-${code}`)).toHaveCount(0, { timeout: 10_000 });
+      await expect(tv.getByRole("button", { name: "SPIN NOW" })).toHaveCount(0);
+      // And the server never trusted the screen's own idea of itself anyway.
+      const origin = new URL(baseURL!).origin;
+      const r = await tvContext.request.post("/api/arena/spin", { headers: { Origin: origin }, data: { userCode: code, idempotencyKey: `e2e-ms-${randomUUID()}` } });
+      expect(r.status()).toBeGreaterThanOrEqual(401);
+      expect((await spinStatus(api, code)).available).toBe(1);
+    } finally {
+      await tvContext.close();
     }
   });
 });

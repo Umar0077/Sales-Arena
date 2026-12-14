@@ -6,12 +6,13 @@ import { AllocateTab } from "@/frontend/components/admin/spins/AllocateTab";
 import { BalancesTab } from "@/frontend/components/admin/spins/BalancesTab";
 import { HistoryTab } from "@/frontend/components/admin/spins/HistoryTab";
 import { PrizesTab } from "@/frontend/components/admin/spins/PrizesTab";
+import { AuthorizedDevicesTab } from "@/frontend/components/admin/spins/AuthorizedDevicesTab";
 import { DevicesTab } from "@/frontend/components/admin/spins/DevicesTab";
 import { ReconcileTab } from "@/frontend/components/admin/spins/ReconcileTab";
 import { PreviewTab } from "@/frontend/components/admin/spins/PreviewTab";
 import { cn } from "@/shared/utils";
 
-const TABS = ["Rules & Settings", "Manual Allocation", "Agent Balances", "Spin History", "Prizes", "Displays", "Reconcile", "Preview"] as const;
+const TABS = ["Rules & Settings", "Manual Allocation", "Agent Balances", "Spin History", "Prizes", "Authorized Spin Devices", "Displays", "Reconcile", "Preview"] as const;
 type Tab = (typeof TABS)[number];
 
 /** Spin Management — everything here is stored in PostgreSQL and enforced on the server. */
@@ -53,6 +54,7 @@ export default function SpinManagementPage() {
       )}
       {tab === "Spin History" && <HistoryTab key={historyFor} initialUserCode={historyFor} />}
       {tab === "Prizes" && <PrizesTab />}
+      {tab === "Authorized Spin Devices" && <AuthorizedDevicesTab />}
       {tab === "Displays" && <DevicesTab />}
       {tab === "Reconcile" && <ReconcileTab />}
       {tab === "Preview" && <PreviewTab />}

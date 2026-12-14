@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { getDbPool } from "@/database/client";
+import { screenRegistry } from "../arena/screen-registry";
 import { arenaBroadcaster, type ArenaBroadcastEvent } from "./broadcaster";
 
 /**
@@ -12,6 +13,8 @@ import { arenaBroadcaster, type ArenaBroadcastEvent } from "./broadcaster";
  */
 
 const CHANNEL = "sales_arena_events";
+/** Targeted per-screen messages (pairing codes, authorization changes). Never re-broadcast to browsers: each process only writes a message to the matching device's own stream. */
+const DIRECT = "sales_arena_screen_direct";
 const ORIGIN = randomUUID();
 const MAX_PAYLOAD = 7500;
 let started = false;
@@ -31,12 +34,23 @@ export async function startPgEventBus(): Promise<void> {
     if (msg.length > MAX_PAYLOAD) return;
     pool.query(`SELECT pg_notify($1, $2)`, [CHANNEL, msg]).catch(() => {});
   });
+  screenRegistry.setRelay((m) => {
+    const msg = JSON.stringify({ o: ORIGIN, ...m });
+    if (msg.length > MAX_PAYLOAD) return;
+    pool.query(`SELECT pg_notify($1, $2)`, [DIRECT, msg]).catch(() => {});
+  });
   const connect = async () => {
     try {
       client = await pool.connect();
       client.on("notification", (n) => {
         try {
           const m = JSON.parse(n.payload ?? "{}");
+          if (n.channel === DIRECT) {
+            if (m.o === ORIGIN || typeof m.d !== "string") return;
+            if (m.close) screenRegistry.closeDevice(m.d);
+            else if (typeof m.e === "string" && /^arena\.(screen\.authorization|spin\.pairing_code)$/.test(m.e)) screenRegistry.sendToDevice(m.d, m.e, m.p);
+            return;
+          }
           if (m.o !== ORIGIN && m.t) arenaBroadcaster.deliverLocal(m.t, m.p);
         } catch {
           /* ignore malformed */
@@ -48,6 +62,7 @@ export async function startPgEventBus(): Promise<void> {
         setTimeout(() => void connect(), 5000);
       });
       await client.query(`LISTEN ${CHANNEL}`);
+      await client.query(`LISTEN ${DIRECT}`);
     } catch {
       client = null;
       setTimeout(() => void connect(), 5000);

@@ -1,15 +1,34 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { safeQuoteSseConsumer } from "@/backend/safequote/sse-consumer";
 import { arenaBroadcaster } from "@/backend/events/broadcaster";
 import { startPgEventBus } from "@/backend/events/pg-bus";
 import { deniedResponse, evaluateAccess } from "@/backend/security/enforce";
 import { resolveDeviceId } from "@/backend/auth/arena-device";
 import { getDbPool } from "@/database/client";
+import { readScreenByToken, registerScreen, setScreenCookie, type ScreenIdentity } from "@/backend/auth/spin-controller";
+import { deviceCookieName } from "@/backend/auth/arena-device";
+import { screenRegistry } from "@/backend/arena/screen-registry";
+import { requestIp, requestUserAgent } from "@/backend/auth/guard";
 import { readDanceState } from "@/backend/cub/dance";
 import { activeHero } from "@/backend/recognition/daily-hero";
 import { HERO_EVENT } from "@/shared/recognition/daily-hero";
 
 export const dynamic = "force-dynamic";
+
+// New-screen registrations per client IP (many office TVs share one IP, so the allowance is generous).
+const registrations = new Map<string, { n: number; since: number }>();
+function mayRegister(ip: string | null): boolean {
+  const key = ip ?? "unknown";
+  const now = Date.now();
+  const e = registrations.get(key);
+  if (!e || now - e.since > 10 * 60_000) {
+    registrations.set(key, { n: 1, since: now });
+    if (registrations.size > 5000) registrations.clear();
+    return true;
+  }
+  e.n++;
+  return e.n <= 40;
+}
 
 export async function GET(req: NextRequest) {
   // Start the upstream consumer only where background sync is enabled (it writes to PostgreSQL).
@@ -28,10 +47,34 @@ export async function GET(req: NextRequest) {
   // are delivered only to the displays they name.
   const deviceId = await resolveDeviceId(req).catch(() => null);
 
+  // Server-registered screen identity (HttpOnly credential). A browser without a valid credential — first
+  // visit, cleared cookies, a different browser, or a revoked device — is registered here as a NEW,
+  // VIEW-ONLY screen. It never inherits another browser's authorization.
+  const dbPool = getDbPool();
+  let screen: ScreenIdentity | null = null;
+  let newToken: string | null = null;
+  if (dbPool) {
+    try {
+      screen = await readScreenByToken(dbPool, req.cookies.get(deviceCookieName())?.value);
+      if (!screen && mayRegister(requestIp(req))) {
+        const reg = await registerScreen(dbPool, { ip: requestIp(req), userAgent: requestUserAgent(req) });
+        if (reg) {
+          screen = { id: reg.id, label: reg.label, kind: "screen", spinAuthorized: false };
+          newToken = reg.token;
+        }
+      }
+    } catch {
+      screen = null; // spectator mode; never blocks the live stream
+    }
+  }
+  const screenId = screen?.id ?? null;
+
   const encoder = new TextEncoder();
   let pingInterval: NodeJS.Timeout | null = null;
   let unsubscribe: (() => void) | null = null;
   let revoked = false;
+  let lastAuth = Boolean(screen?.spinAuthorized); // what this connection's browser was last told
+  let unregisterScreen: (() => void) | null = null;
 
   const stream = new ReadableStream({
     start(controller) {
@@ -64,11 +107,37 @@ export async function GET(req: NextRequest) {
         connected: true,
         health: safeQuoteSseConsumer.getHealth(),
         timestamp: new Date().toISOString(),
+        // Only this screen's own state: a label and whether it may run spins. No ids, tokens or codes.
+        screen: { authorized: Boolean(screen?.spinAuthorized), label: screen?.label ?? null },
       };
       controller.enqueue(
         // retry: reconnect delay hint for the browser (ms).
         encoder.encode(`retry: 3000\nevent: ready\ndata: ${JSON.stringify(initialPayload)}\n\n`)
       );
+
+      // Targeted delivery (pairing codes, authorization changes): written to THIS screen's stream only.
+      if (screenId) {
+        unregisterScreen = screenRegistry.register(
+          screenId,
+          (event, data) => {
+            try {
+              controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+              return true;
+            } catch {
+              return false;
+            }
+          },
+          () => {
+            if (pingInterval) clearInterval(pingInterval);
+            if (unsubscribe) unsubscribe();
+            try {
+              controller.close();
+            } catch {
+              /* already closed */
+            }
+          },
+        );
+      }
 
       // Subscribe to internal real-time broadcaster
       unsubscribe = arenaBroadcaster.subscribe(async (event) => {
@@ -99,6 +168,27 @@ export async function GET(req: NextRequest) {
       pingInterval = setInterval(() => {
         void recheck(); // also covers rule expiry and changes made by another process
         void sendHero(); // Reuses existing heartbeat; repairs missed NOTIFY without a new browser poll.
+        if (screenId && dbPool) {
+          // Presence ("last seen") + credential check: a revoked device's stream ends, and its browser
+          // reconnects as a brand-new view-only screen.
+          dbPool
+            .query(`UPDATE arena_devices SET last_seen_at = NOW() WHERE id = $1 AND revoked_at IS NULL RETURNING spin_authorized, label`, [screenId])
+            .then((r) => {
+              if (!r.rowCount) return screenRegistry.closeDevice(screenId);
+              // Self-healing: if this screen's authorization changed (e.g. on another process, or its event was
+              // lost), tell this one stream now. Costs nothing extra: it rides on the presence update above.
+              const now = Boolean(r.rows[0].spin_authorized);
+              if (now !== lastAuth && !revoked) {
+                lastAuth = now;
+                try {
+                  controller.enqueue(encoder.encode(`event: arena.screen.authorization\ndata: ${JSON.stringify({ authorized: now, label: r.rows[0].label })}\n\n`));
+                } catch {
+                  /* closed */
+                }
+              }
+            })
+            .catch(() => {});
+        }
         try {
           controller.enqueue(encoder.encode(": ping\n\n"));
         } catch {
@@ -109,15 +199,17 @@ export async function GET(req: NextRequest) {
       req.signal.addEventListener("abort", () => {
         if (pingInterval) clearInterval(pingInterval);
         if (unsubscribe) unsubscribe();
+        if (unregisterScreen) unregisterScreen();
       });
     },
     cancel() {
       if (pingInterval) clearInterval(pingInterval);
       if (unsubscribe) unsubscribe();
+      if (unregisterScreen) unregisterScreen();
     },
   });
 
-  return new Response(stream, {
+  const res = new NextResponse(stream, {
     headers: {
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache, no-transform",
@@ -129,4 +221,6 @@ export async function GET(req: NextRequest) {
       // the default for HTTP/1.1 anyway.
     },
   });
+  if (newToken) setScreenCookie(res, newToken);
+  return res;
 }

@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from "crypto";
 import type { Pool } from "pg";
 import { applyLedgerEntry, lockBalance, SpinError } from "./ledger";
 import { arenaBroadcaster } from "../events/broadcaster";
+import { assertSpinControllerTx } from "../auth/spin-controller";
 
 const CLAIM_COLS_KEY = Symbol.for("sales_arena.spin_claim_cols_ready");
 const CLAIM_LOCK_SECONDS = 90;
@@ -43,7 +44,7 @@ export interface SpinStartClaim {
  */
 export async function claimSpinStart(
   pool: Pool,
-  args: { userCode: string; displayId: string; lockSeconds?: number },
+  args: { userCode: string; displayId: string; lockSeconds?: number; controllerDeviceId?: string },
 ): Promise<SpinStartClaim> {
   const cleanUser = args.userCode.trim().toUpperCase();
   const cleanDisplay = args.displayId.trim().slice(0, 128);
@@ -54,6 +55,8 @@ export async function claimSpinStart(
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    // Authorization is re-checked inside the transaction (shared row lock): a revoke cannot slip between check and claim.
+    if (args.controllerDeviceId) await assertSpinControllerTx(client, args.controllerDeviceId);
     const bal = await lockBalance(client, cleanUser);
     if (Number(bal.available) < 1) throw new SpinError("insufficient_credits", "No spins available.");
 
@@ -167,13 +170,14 @@ export function weightedPick<T extends { weight: number | string }>(items: T[]):
  */
 export async function executeSpin(
   pool: Pool,
-  args: { userCode: string; idempotencyKey: string; actor: string; claimOnly?: boolean; displayId?: string },
+  args: { userCode: string; idempotencyKey: string; actor: string; claimOnly?: boolean; displayId?: string; controllerDeviceId?: string },
 ): Promise<SpinOutcome> {
   if (!/^[A-Za-z0-9:_-]{8,120}$/.test(args.idempotencyKey)) throw new SpinError("invalid_input", "Missing or invalid spin request key.");
   await ensureSpinClaimColumns(pool);
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    if (args.controllerDeviceId) await assertSpinControllerTx(client, args.controllerDeviceId);
     const bal = await lockBalance(client, args.userCode);
 
     const prior = await client.query(`SELECT * FROM spin_results WHERE idempotency_key = $1`, [args.idempotencyKey]);
@@ -256,7 +260,7 @@ export async function executeSpin(
  */
 export async function completeSpin(
   pool: Pool,
-  args: { spinId: string },
+  args: { spinId: string; controllerDeviceId?: string },
 ): Promise<{
   replayed: boolean;
   spinId: string;
@@ -267,6 +271,7 @@ export async function completeSpin(
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    if (args.controllerDeviceId) await assertSpinControllerTx(client, args.controllerDeviceId);
     const cur = await client.query<{
       id: string;
       user_code: string;

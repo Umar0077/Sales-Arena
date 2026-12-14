@@ -6,6 +6,7 @@ import { useArenaStore, pickData } from "@/frontend/stores/arena-store";
 import { useCelebrationStore } from "@/frontend/stores/celebration-store";
 import { useSettingsStore } from "@/frontend/stores/settings-store";
 import { useSpinFlowStore } from "@/frontend/stores/spin-flow-store";
+import { useScreenAuthStore } from "@/frontend/stores/screen-auth-store";
 import { computeAllCredits } from "@/frontend/features/targets/eligibility";
 import { useTeamCelebrationStore } from "@/frontend/stores/team-celebration-store";
 import { routeSale } from "@/shared/teams/celebration";
@@ -126,13 +127,15 @@ export function ArenaEventBridge() {
 
     const offLaunch = arenaBus.on("spin:launch", ({ agentId }) => {
       if (!useSettingsStore.getState().spinFeatureEnabled) return;
+      // Live data: only the authorized Spin Controller screen may open a real spin (the server enforces it too).
+      if (useArenaStore.getState().liveMode && !useScreenAuthStore.getState().authorized) return;
       useSpinFlowStore.getState().push({ agentId, periodSales: 0, available: 0, reason: "launch" });
     });
 
     // "/?spin=<agentId>" opens the spin stage directly (Admin → Launch spin).
     const params = new URLSearchParams(window.location.search);
     const launchId = params.get("spin");
-    if (launchId && useSettingsStore.getState().spinFeatureEnabled) {
+    if (launchId && useSettingsStore.getState().spinFeatureEnabled && !(useArenaStore.getState().liveMode && !useScreenAuthStore.getState().authorized)) {
       useSpinFlowStore.getState().push({ agentId: launchId, periodSales: 0, available: 0, reason: "launch" });
       window.history.replaceState(null, "", window.location.pathname);
     }

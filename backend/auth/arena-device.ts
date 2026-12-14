@@ -65,32 +65,20 @@ export async function resolveSpinActor(req: NextRequest): Promise<SpinActor | nu
   return rows[0] ? { kind: "device", id: rows[0].id, label: rows[0].label } : null;
 }
 
-/**
- * Resolves the caller for public Live Arena spin operations.
- * Display pairing is optional: every connected same-site Live Arena screen is eligible
- * even when Admin → Displays has zero paired devices.
- */
-export async function resolvePublicSpinCaller(req: NextRequest, fallbackDisplayId?: string): Promise<SpinActor> {
-  const existing = await resolveSpinActor(req).catch(() => null);
-  if (existing) return existing;
-  const cleanId = (fallbackDisplayId ?? "").trim().replace(/[^A-Za-z0-9:_-]/g, "").slice(0, 64);
-  return {
-    kind: "arena",
-    id: cleanId || "live-arena",
-    label: cleanId ? `Arena Display (${cleanId})` : "Live Arena Display",
-  };
-}
-
 /** Spin requests must also come from this site (blocks cross-site form/fetch abuse). */
 export function spinRequestAllowed(req: NextRequest): boolean {
   return isSameOrigin(req);
 }
 
-/** The paired, unrevoked display making this request (from its httpOnly device cookie), or null. */
+/**
+ * The PAIRED (/pair), unrevoked display making this request, or null. Auto-registered Arena screens
+ * (kind = 'screen') are deliberately excluded so Daily Hero acks and Arena Cub targeting behave as before.
+ * Spin permission is a separate concept: see spin-controller.ts.
+ */
 export async function resolveDeviceId(req: NextRequest): Promise<string | null> {
   const pool = getDbPool();
   const token = req.cookies.get(deviceCookieName())?.value;
   if (!pool || !token || token.length < 20 || token.length > 100) return null;
-  const { rows } = await pool.query(`SELECT id FROM arena_devices WHERE token_hash = $1 AND revoked_at IS NULL`, [sha256(token)]);
+  const { rows } = await pool.query(`SELECT id FROM arena_devices WHERE token_hash = $1 AND revoked_at IS NULL AND kind = 'paired'`, [sha256(token)]);
   return rows[0]?.id ?? null;
 }

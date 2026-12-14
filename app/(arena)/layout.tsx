@@ -11,6 +11,7 @@ import { PoweredBy } from "@/frontend/components/brand/PoweredBy";
 import { RewardRuntime } from "@/frontend/components/rewards/RewardRuntime";
 import { LiveTicker } from "@/frontend/components/arena/LiveTicker";
 import { ArenaCub } from "@/frontend/components/cub/ArenaCub";
+import { DeviceCodePopup } from "@/frontend/components/arena/DeviceCodePopup";
 import { LiveApiSync } from "@/frontend/components/arena/LiveApiSync";
 import { LiveDataGate, ArenaSkeleton } from "@/frontend/components/arena/LiveDataGate";
 import { ArenaThemeScope } from "@/frontend/theme/arena-theme";
@@ -43,6 +44,7 @@ export default function ArenaLayout({ children }: { children: React.ReactNode })
       </WhenArenaOnline>
       {/* Data + settings sync keeps running while offline, so an admin can switch the arena back on remotely. */}
       <LiveApiSync />
+      <DeviceCodePopup />
       <PoweredBy size="lg" />
     </ArenaThemeScope>
   );
