@@ -50,7 +50,7 @@ export function RecentSpinWinners({ limit = 6 }: { limit?: number }) {
     <section
       aria-label="Recent spin prize winners"
       data-testid="recent-spin-winners"
-      className="rounded-2xl border border-white/10 bg-[#0D1426]/80 p-4 backdrop-blur-md"
+      className="rounded-2xl border border-white/10 bg-elevated/80 p-4 backdrop-blur-md"
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">

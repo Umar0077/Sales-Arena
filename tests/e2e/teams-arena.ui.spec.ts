@@ -70,9 +70,9 @@ test("ranked team cards: 1st on the left and in front (lifted, wider, gold, crow
   expect(box[1].w).toBeGreaterThan(box[2].w);
   expect(box[0].z).toBeGreaterThan(box[1].z); // layered in front
   expect(box[1].z).toBeGreaterThan(box[2].z);
-  expect(box[0].frame).toContain("rgb(245, 196, 81)"); // gold
-  expect(box[1].frame).toContain("rgba(201, 209, 224"); // silver
-  expect(box[2].frame).toContain("rgba(208, 138, 79"); // bronze
+  expect(box[0].frame).toContain("rgb(212, 175, 55)"); // gold
+  expect(box[1].frame).toContain("rgb(168, 192, 216)"); // silver
+  expect(box[2].frame).toContain("rgb(184, 115, 51)"); // bronze
   for (let i = 0; i < 2; i++) expect(box[i].right).toBeLessThanOrEqual(box[i + 1].x + 1); // never overlapping
   // Identical metric structure, real figures.
   for (let i = 0; i < 3; i++) for (const id of ["team-validated", "team-submitted", "team-rate"]) await expect(cards.nth(i).getByTestId(id)).toBeVisible();
@@ -308,8 +308,8 @@ test("two active teams: PANTHERS VS SIGMA head-to-head, leader on the left in go
   expect(box[0].x).toBeLessThan(box[1].x); // leader left
   expect(box[0].y).toBeLessThan(box[1].y); // lifted / forward
   expect(box[0].w).toBeGreaterThan(box[1].w);
-  expect(box[0].frame).toContain("rgb(245, 196, 81)");
-  expect(box[1].frame).toContain("rgba(201, 209, 224");
+  expect(box[0].frame).toContain("rgb(212, 175, 55)");
+  expect(box[1].frame).toContain("rgb(168, 192, 216)");
   // Both official crests; nothing from the archived team anywhere on screen.
   const crests = await page.locator('[data-testid="team-card"] [data-testid="team-logo"]').evaluateAll((imgs) => imgs.map((i) => [(i as HTMLImageElement).getAttribute("src"), (i as HTMLImageElement).naturalWidth]));
   expect(crests).toEqual([["/teams/team-panthers.webp", 384], ["/teams/team-sigma.webp", 384]]);
@@ -374,7 +374,7 @@ test("two teams tied: neutral, balanced layout, no invented winner", async ({ pa
   const box = await cards.evaluateAll((els) => els.map((e) => ({ y: Math.round(e.getBoundingClientRect().y), w: Math.round(e.getBoundingClientRect().width), frame: getComputedStyle(e).backgroundImage })));
   expect(Math.abs(box[0].w - box[1].w)).toBeLessThanOrEqual(2); // balanced
   expect(Math.abs(box[0].y - box[1].y)).toBeLessThanOrEqual(1);
-  for (const b of box) expect(b.frame).not.toContain("rgb(245, 196, 81)"); // no gold for anyone
+  for (const b of box) { expect(b.frame).not.toContain("rgb(245, 196, 81)"); expect(b.frame).not.toContain("rgb(212, 175, 55)"); } // no gold for anyone
   // Deterministic order for a tie: the Admin display order (Panthers before Sigma).
   expect(await cards.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.team))).toEqual(["panthers", "sigma"]);
   await expect(page.getByTestId("versus-split")).toContainText("All square");

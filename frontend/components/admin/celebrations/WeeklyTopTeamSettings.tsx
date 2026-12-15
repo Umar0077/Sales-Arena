@@ -337,7 +337,7 @@ export function WeeklyTopTeamSettings() {
                 type="checkbox"
                 checked={previewSound}
                 onChange={(e) => setPreviewSound(e.target.checked)}
-                className="rounded border-white/20 accent-[#7568FF]"
+                className="rounded border-white/20 accent-primary"
               />
               {previewSound ? <Volume2 className="h-3.5 w-3.5 text-secondary" /> : <VolumeX className="h-3.5 w-3.5 text-text-muted" />}
               Preview with sound
@@ -349,7 +349,7 @@ export function WeeklyTopTeamSettings() {
               data-preview-stage="true"
               data-testid="weekly-top-team-preview-stage"
               style={{ transform: "translateZ(0)" }}
-              className="relative aspect-video w-full overflow-hidden rounded-2xl border border-[#FFC857]/40 bg-[#050814] shadow-2xl [container-type:size]"
+              className="relative aspect-video w-full overflow-hidden rounded-2xl border border-[#FFC857]/40 bg-background shadow-2xl [container-type:size]"
             >
               <WeeklyTopTeamCelebration event={previewEvent} motion={motion} />
             </div>

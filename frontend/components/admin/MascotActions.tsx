@@ -17,7 +17,7 @@ export function MascotActions(){
  const timer=useRef<ReturnType<typeof setInterval>|null>(null),generation=useRef(0),last=useRef<Routine|undefined>(undefined);const reduced=useReducedMotion();
  const stop=()=>{generation.current++;if(timer.current)clearInterval(timer.current);timer.current=null;stopDanceMusic();setRoutine(null);setStatus('Stopped');};
  const load=async()=>{const r=await adminApi<{config:DanceConfig;revision:number}>('/api/admin/mascot-dance');if(!r.ok){setLoaded(false);setLive(false);setError(r.error);return;}setCfg(r.data.config);setLive(r.data.config.liveEnabled);setRevision(r.data.revision);setLoaded(true);};
- useEffect(()=>{void load();return()=>{generation.current++;if(timer.current)clearInterval(timer.current);stopDanceMusic();};},[]);
+ useEffect(()=>{const t0=setTimeout(()=>{void load();},0);return()=>{clearTimeout(t0);generation.current++;if(timer.current)clearInterval(timer.current);stopDanceMusic();};},[]);
  const save=async(action:string,enabled?:boolean)=>{
   setSaving(true);setError('');const {liveEnabled:_,...preview}=cfg;
   const r=await adminApi<{config:DanceConfig;revision:number}>('/api/admin/mascot-dance',{method:'PUT',body:{action,revision,...action==='save'?{config:preview}:action==='activation'?{enabled,confirm:enabled===true}:{}}});
@@ -40,7 +40,7 @@ export function MascotActions(){
   {error&&<p role="alert" className="text-rose-300">{error}</p>}{message&&<p role="status" className="text-emerald-300">{message}</p>}
   <div className="grid gap-6 xl:grid-cols-2">
    <section className="rounded-2xl border border-white/10 bg-slate-900/60 p-5 space-y-4"><h2 className="text-xl font-bold">Local rehearsal</h2>
-    <div ref={previewRef} className={`relative flex h-[400px] items-center justify-center overflow-hidden rounded-xl border border-white/10 ${santa?'bg-gradient-to-br from-red-950 to-emerald-950':'bg-gradient-to-br from-indigo-950 to-slate-950'}`} data-testid="dance-preview">
+    <div ref={previewRef} className={`relative flex h-[400px] items-center justify-center overflow-hidden rounded-xl border border-white/10 ${santa?'bg-gradient-to-br from-red-950 to-emerald-950':'bg-gradient-to-br from-[#192C44] to-[#0A1524]'}`} data-testid="dance-preview">
      <div style={{width:320,height:355}}><DanceMotion key={run} routine={routine} reduced={cfg.respectReducedMotion&&reduced} onStarted={started}><div className="cub" data-pose="idle" data-motion={cfg.respectReducedMotion&&reduced?'reduced':'full'} style={{width:'100%',height:'100%'}}><CubCharacter santa={santa}/></div></DanceMotion></div>
      <span className="absolute left-4 top-4 text-xs uppercase tracking-widest">Admin preview · never broadcast</span>
     </div>

@@ -18,7 +18,7 @@ interface Particle {
   shape: "rect" | "circle";
 }
 
-const COLORS = ["#7568FF", "#27D5FF", "#36E0B5", "#FFC857", "#FF647C", "#FFFFFF"];
+const COLORS = ["#D4AF37", "#FFE2A0", "#42E0B5", "#F6D98B", "#A8C0D8", "#F5F1E8"];
 /** Golden confetti for the Weekly Top Performer ceremony. */
 const CHRISTMAS = ["#A61F32", "#126B46", "#D8AF58", "#FFF8EE", "#F5D07A"];
 const GOLD = ["#FFD978", "#F5C451", "#E9B04A", "#FFF1C4", "#C98A2E", "#FFFFFF"];

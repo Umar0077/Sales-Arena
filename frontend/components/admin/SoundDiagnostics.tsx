@@ -253,7 +253,7 @@ function LiveDisplayTest() {
           <span className="text-text-muted">Paired displays (none ticked = all open displays):</span>
           {devices.map((d) => (
             <label key={d.id} className="flex items-center gap-1 text-white">
-              <input type="checkbox" className="accent-[#7568FF]" checked={chosen.includes(d.id)} onChange={(e) => setChosen((c) => (e.target.checked ? [...c, d.id] : c.filter((x) => x !== d.id)))} />
+              <input type="checkbox" className="accent-primary" checked={chosen.includes(d.id)} onChange={(e) => setChosen((c) => (e.target.checked ? [...c, d.id] : c.filter((x) => x !== d.id)))} />
               {d.label}
             </label>
           ))}

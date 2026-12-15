@@ -224,7 +224,7 @@ export default function AdminAgentsPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="rounded-2xl border border-white/10 bg-[#0D1426]/80 p-4 backdrop-blur-md">
+        <div className="rounded-2xl border border-white/10 bg-elevated/80 p-4 backdrop-blur-md">
           <div className="flex items-center justify-between text-xs text-muted font-semibold">
             <span>TOTAL CLOSERS</span>
             <Users className="w-4 h-4 text-secondary" />
@@ -233,7 +233,7 @@ export default function AdminAgentsPage() {
           <div className="text-[11px] font-mono text-muted mt-0.5">Authoritative Safe Quote roster</div>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-[#0D1426]/80 p-4 backdrop-blur-md">
+        <div className="rounded-2xl border border-white/10 bg-elevated/80 p-4 backdrop-blur-md">
           <div className="flex items-center justify-between text-xs text-muted font-semibold">
             <span>SPIN ELIGIBLE</span>
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -242,7 +242,7 @@ export default function AdminAgentsPage() {
           <div className="text-[11px] font-mono text-muted mt-0.5">Active for automatic milestones</div>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-[#0D1426]/80 p-4 backdrop-blur-md">
+        <div className="rounded-2xl border border-white/10 bg-elevated/80 p-4 backdrop-blur-md">
           <div className="flex items-center justify-between text-xs text-muted font-semibold">
             <span>VALIDATED SALES</span>
             <CheckCircle2 className="w-4 h-4 text-gold" />
@@ -251,7 +251,7 @@ export default function AdminAgentsPage() {
           <div className="text-[11px] font-mono text-muted mt-0.5">All-time persisted sales</div>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-[#0D1426]/80 p-4 backdrop-blur-md">
+        <div className="rounded-2xl border border-white/10 bg-elevated/80 p-4 backdrop-blur-md">
           <div className="flex items-center justify-between text-xs text-muted font-semibold">
             <span>AVAILABLE SPINS</span>
             <Disc3 className="w-4 h-4 text-primary" />
@@ -279,7 +279,7 @@ export default function AdminAgentsPage() {
       </div>
 
       {/* Agents Table */}
-      <div className="rounded-3xl border border-white/10 bg-[#0D1426]/90 overflow-hidden backdrop-blur-md">
+      <div className="rounded-3xl border border-white/10 bg-elevated/90 overflow-hidden backdrop-blur-md">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-white/5 bg-surface/40 font-mono text-[11px] uppercase text-muted">
@@ -333,8 +333,8 @@ export default function AdminAgentsPage() {
                         <span
                           className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
                           style={{
-                            borderColor: `${a.team_color || "#7568FF"}55`,
-                            backgroundColor: `${a.team_color || "#7568FF"}1A`,
+                            borderColor: `${a.team_color || "#D4AF37"}55`,
+                            backgroundColor: `${a.team_color || "#D4AF37"}1A`,
                             color: a.team_color || "#E2E8F0",
                           }}
                         >
@@ -428,7 +428,7 @@ export default function AdminAgentsPage() {
       {/* Manual Spin Allocation Modal */}
       {allocatingAgent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="relative w-full max-w-md rounded-3xl border border-white/10 bg-[#0D1426] p-6 shadow-2xl">
+          <div className="relative w-full max-w-md rounded-3xl border border-white/10 bg-elevated p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/5 pb-3 mb-4">
               <div>
                 <h3 className="font-heading font-bold text-lg text-white">Allocate Spin Credits</h3>

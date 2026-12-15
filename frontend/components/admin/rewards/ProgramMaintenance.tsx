@@ -12,7 +12,7 @@ type Kind = "daily" | "weekly" | "monthly";
 function Modal({ title, onClose, children, testId }: { title: string; onClose: () => void; children: React.ReactNode; testId: string }) {
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label={title} data-testid={testId}>
-      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/10 bg-[#0D1426] p-5 shadow-2xl">
+      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/10 bg-elevated p-5 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
           <h3 className="font-heading text-lg font-bold text-white">{title}</h3>
           <button onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-text-muted hover:bg-white/5 hover:text-white"><X className="h-4 w-4" /></button>
@@ -93,7 +93,7 @@ export function DeleteProgramDialog({ programId, onClose, onDone }: { programId:
                 No award references this program, so it can be permanently deleted. This cannot be undone; its settings and revision history are kept in the audit log.
               </div>
               <label className="flex items-center gap-2 text-text-secondary">
-                <input type="checkbox" className="h-4 w-4 accent-[#7568FF]" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="delete-confirm" />
+                <input type="checkbox" className="h-4 w-4 accent-primary" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="delete-confirm" />
                 I want to permanently delete “{p.name}”.
               </label>
               <div className="flex justify-end gap-2">
@@ -220,7 +220,7 @@ export function ExtendProgramsDialog({ defaultKind, onClose, onDone }: { default
               <div className="flex flex-wrap gap-3">
                 {(["daily", "weekly", "monthly"] as Kind[]).map((k) => (
                   <label key={k} className="flex items-center gap-1.5 capitalize text-text-secondary">
-                    <input type="checkbox" className="h-4 w-4 accent-[#7568FF]" checked={kinds.includes(k)} data-testid={`extend-kind-${k}`}
+                    <input type="checkbox" className="h-4 w-4 accent-primary" checked={kinds.includes(k)} data-testid={`extend-kind-${k}`}
                       onChange={(e) => setKinds((ks) => (e.target.checked ? [...ks, k] : ks.filter((x) => x !== k)))} />
                     {k}
                   </label>
@@ -248,7 +248,7 @@ export function ExtendProgramsDialog({ defaultKind, onClose, onDone }: { default
                       return (
                         <tr key={i.id} data-testid="extend-row" data-program={i.name} data-status={i.status}>
                           <td className="px-3 py-2">
-                            {can && <input type="checkbox" className="h-4 w-4 accent-[#7568FF]" checked={picked.has(i.id)} aria-label={`Extend ${i.name}`}
+                            {can && <input type="checkbox" className="h-4 w-4 accent-primary" checked={picked.has(i.id)} aria-label={`Extend ${i.name}`}
                               onChange={(e) => setPicked((s) => { const n = new Set(s); if (e.target.checked) n.add(i.id); else n.delete(i.id); return n; })} />}
                           </td>
                           <td className="px-3 py-2 text-white">{i.name}<div className="capitalize text-text-muted">{i.kind} · {i.salesRequired} sales · {i.currency} {i.amount.toLocaleString("en-US")}</div></td>
@@ -260,7 +260,7 @@ export function ExtendProgramsDialog({ defaultKind, onClose, onDone }: { default
                             {i.note && <div className="text-text-muted">{i.note}</div>}
                             {i.status === "needs_reactivation" && (
                               <label className="mt-1 flex items-center gap-1.5 text-amber-200">
-                                <input type="checkbox" className="h-3.5 w-3.5 accent-[#7568FF]" checked={react.has(i.id)}
+                                <input type="checkbox" className="h-3.5 w-3.5 accent-primary" checked={react.has(i.id)}
                                   onChange={(e) => setReact((s) => { const n = new Set(s); if (e.target.checked) n.add(i.id); else n.delete(i.id); return n; })} />
                                 Reactivate · earns from: {i.effectiveStart}
                               </label>
@@ -275,7 +275,7 @@ export function ExtendProgramsDialog({ defaultKind, onClose, onDone }: { default
               {selectable.length > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <label className="flex items-center gap-2 text-text-secondary">
-                    <input type="checkbox" className="h-4 w-4 accent-[#7568FF]" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="extend-confirm" />
+                    <input type="checkbox" className="h-4 w-4 accent-primary" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="extend-confirm" />
                     I confirm extending the selected programs to {monthLabel(pv.targetMonth!)}.
                   </label>
                   <PrimaryButton onClick={apply} disabled={busy || !sure || willChange === 0} data-testid="extend-apply">Extend {willChange} program(s)</PrimaryButton>

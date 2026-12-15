@@ -5,6 +5,7 @@ import { getValidatedSaleCredit } from "@/shared/sales/weighting";
 import { useMemo, useState, useEffect } from "react";
 import { useArenaStore } from "@/frontend/stores/arena-store";
 import { computeSpinCredit, ruleForTeam } from "@/frontend/features/targets/eligibility";
+import { targetStatusDisplay } from "@/frontend/features/targets/progress-display";
 import { computeLeaderboard } from "@/frontend/features/sales/stats";
 import { AnimatedCounter } from "@/frontend/components/arena/AnimatedCounter";
 import { adminApi } from "@/frontend/components/admin/admin-api";
@@ -96,7 +97,8 @@ export default function AgentDashboardPage() {
 
   // Target progress
   const targetGoal = rule.agentDailyTarget;
-  const progressPercent = Math.min(100, Math.round((creditedSalesToday / targetGoal) * 100));
+  const targetStatus = targetStatusDisplay(creditedSalesToday, targetGoal);
+  const progressPercent = targetStatus.percent;
 
   // Next milestone calculation
   const salesToNextSpin = credit?.salesToNext ?? (rule.salesPerSpin - (creditedSalesToday % rule.salesPerSpin));
@@ -140,12 +142,12 @@ export default function AgentDashboardPage() {
             >
               {dbAgents.length > 0
                 ? dbAgents.map((a) => (
-                    <option key={a.user_code} value={a.user_code} className="bg-[#0D1426] text-white">
+                    <option key={a.user_code} value={a.user_code} className="bg-elevated text-white">
                       {a.name} ({a.user_code})
                     </option>
                   ))
                 : store.agents.map((a) => (
-                    <option key={a.id} value={a.id} className="bg-[#0D1426] text-white">
+                    <option key={a.id} value={a.id} className="bg-elevated text-white">
                       {a.name}
                     </option>
                   ))}
@@ -165,7 +167,7 @@ export default function AgentDashboardPage() {
       {/* Primary KPI Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {/* Approved Sales */}
-        <div className="rounded-2xl border border-emerald-500/20 bg-[#0D1426]/90 p-5 glow-success backdrop-blur-md">
+        <div className="rounded-2xl border border-emerald-500/20 bg-elevated/90 p-5 glow-success backdrop-blur-md">
           <div className="flex items-center justify-between text-muted text-xs font-semibold mb-2">
             <span>APPROVED SALES</span>
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -174,12 +176,12 @@ export default function AgentDashboardPage() {
             <AnimatedCounter value={dbAgent ? dbAgent.validated_sales : creditedSalesToday} />
           </div>
           <span className="text-[11px] font-mono text-emerald-400 block mt-1">
-            Target: {targetGoal} sales
+            {targetStatus.targetText}
           </span>
         </div>
 
         {/* Available Spins */}
-        <div className="rounded-2xl border border-primary/20 bg-[#0D1426]/90 p-5 glow-primary backdrop-blur-md">
+        <div className="rounded-2xl border border-primary/20 bg-elevated/90 p-5 glow-primary backdrop-blur-md">
           <div className="flex items-center justify-between text-muted text-xs font-semibold mb-2">
             <span>AVAILABLE SPINS</span>
             <Disc3 className="w-4 h-4 text-primary" />
@@ -193,7 +195,7 @@ export default function AgentDashboardPage() {
         </div>
 
         {/* Current Arena Rank */}
-        <div className="rounded-2xl border border-gold/20 bg-[#0D1426]/90 p-5 glow-gold backdrop-blur-md">
+        <div className="rounded-2xl border border-gold/20 bg-elevated/90 p-5 glow-gold backdrop-blur-md">
           <div className="flex items-center justify-between text-muted text-xs font-semibold mb-2">
             <span>FLOOR RANK</span>
             <Trophy className="w-4 h-4 text-gold" />
@@ -207,13 +209,13 @@ export default function AgentDashboardPage() {
         </div>
 
         {/* Daily Target Completion */}
-        <div className="rounded-2xl border border-secondary/20 bg-[#0D1426]/90 p-5 glow-cyan backdrop-blur-md">
+        <div className="rounded-2xl border border-secondary/20 bg-elevated/90 p-5 glow-cyan backdrop-blur-md">
           <div className="flex items-center justify-between text-muted text-xs font-semibold mb-2">
             <span>TARGET STATUS</span>
             <Target className="w-4 h-4 text-secondary" />
           </div>
           <div className="font-heading text-4xl font-black text-secondary">
-            {progressPercent}%
+            {targetStatus.label}
           </div>
           <div className="w-full bg-white/10 h-1.5 rounded-full mt-2 overflow-hidden">
             <div
@@ -225,7 +227,7 @@ export default function AgentDashboardPage() {
       </div>
 
       {/* Milestone Progress Banner */}
-      <div className="rounded-2xl border border-white/10 bg-gradient-to-r from-surface via-[#0D1426] to-surface p-6 backdrop-blur-md flex flex-col md:flex-row items-center justify-between gap-4">
+      <div className="rounded-2xl border border-white/10 bg-gradient-to-r from-surface via-elevated to-surface p-6 backdrop-blur-md flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gold/15 text-gold border border-gold/30">
             <Award className="w-6 h-6" />
@@ -252,7 +254,7 @@ export default function AgentDashboardPage() {
       {/* Grid: Activity Timeline & Reward Vault History */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Personal Sales Transactions */}
-        <div className="lg:col-span-6 rounded-3xl border border-white/10 bg-[#0D1426]/90 p-6 backdrop-blur-md">
+        <div className="lg:col-span-6 rounded-3xl border border-white/10 bg-elevated/90 p-6 backdrop-blur-md">
           <div className="flex items-center justify-between mb-4 border-b border-white/5 pb-3">
             <div className="flex items-center gap-2 font-heading font-bold text-base text-white">
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -292,7 +294,7 @@ export default function AgentDashboardPage() {
         </div>
 
         {/* Won Rewards History */}
-        <div className="lg:col-span-6 rounded-3xl border border-white/10 bg-[#0D1426]/90 p-6 backdrop-blur-md">
+        <div className="lg:col-span-6 rounded-3xl border border-white/10 bg-elevated/90 p-6 backdrop-blur-md">
           <div className="flex items-center justify-between mb-4 border-b border-white/5 pb-3">
             <div className="flex items-center gap-2 font-heading font-bold text-base text-white">
               <Gift className="w-4 h-4 text-gold" />

@@ -69,7 +69,7 @@ export function ArenaHeader() {
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         <BrandLogo size={42} className="shrink-0" />
 
-        <div className="hidden xl:flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-primary/30 bg-primary/10 px-4 py-2 shadow-[0_0_24px_-6px_rgba(117,104,255,0.6)]" data-testid="live-arena-badge">
+        <div className="hidden xl:flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-primary/30 bg-primary/10 px-4 py-2 shadow-[0_0_24px_-6px_rgb(var(--arena-accent-rgb)/0.6)]" data-testid="live-arena-badge">
           <Radio className="h-4 w-4 text-secondary" />
           <span className="font-heading text-sm font-bold tracking-[0.2em] text-white">LIVE ARENA</span>
           {online ? (

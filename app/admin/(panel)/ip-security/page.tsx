@@ -135,7 +135,7 @@ export default function IpSecurityPage() {
 
       <div className="grid gap-6 xl:grid-cols-3">
         {/* Master switch + scope */}
-        <section className="rounded-2xl border border-white/[0.07] bg-[#0B1122]/80 p-5 xl:col-span-2">
+        <section className="rounded-2xl border border-white/[0.07] bg-elevated/80 p-5 xl:col-span-2">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h2 className="font-heading text-base font-bold text-white">Master IP restriction</h2>
@@ -168,7 +168,7 @@ export default function IpSecurityPage() {
         </section>
 
         {/* Current connection */}
-        <section className="rounded-2xl border border-white/[0.07] bg-[#0B1122]/80 p-5" data-testid="current-connection">
+        <section className="rounded-2xl border border-white/[0.07] bg-elevated/80 p-5" data-testid="current-connection">
           <h2 className="font-heading text-base font-bold text-white">Current connection</h2>
           <dl className="mt-4 space-y-2.5 text-sm">
             <Row k="Public IP (seen by the server)" v={<span className="font-mono text-white" data-testid="current-ip">{c.ip ?? "Not verified"}</span>} />
@@ -191,7 +191,7 @@ export default function IpSecurityPage() {
       </div>
 
       {/* Whitelist table */}
-      <section className="rounded-2xl border border-white/[0.07] bg-[#0B1122]/80 p-5">
+      <section className="rounded-2xl border border-white/[0.07] bg-elevated/80 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-heading text-base font-bold text-white">Allowed networks</h2>
@@ -263,7 +263,7 @@ export default function IpSecurityPage() {
       </section>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <section className="rounded-2xl border border-white/[0.07] bg-[#0B1122]/80 p-5">
+        <section className="rounded-2xl border border-white/[0.07] bg-elevated/80 p-5">
           <h2 className="font-heading text-base font-bold text-white">Recent changes</h2>
           <ul className="mt-3 divide-y divide-white/[0.05] text-sm" data-testid="recent-changes">
             {data.recent.length === 0 && <li className="py-3 text-text-muted">No changes yet.</li>}
@@ -325,7 +325,7 @@ function Header({ data }: { data: Overview | null }) {
 function StatCard({ icon: Icon, label, value, sub, tone, testId }: { icon: typeof ShieldCheck; label: string; value: string; sub?: string; tone: "ok" | "bad" | "muted" | "info"; testId?: string }) {
   const color = { ok: "text-emerald-300", bad: "text-rose-300", muted: "text-text-muted", info: "text-secondary" }[tone];
   return (
-    <div className="rounded-2xl border border-white/[0.07] bg-[#0B1122]/80 p-4" data-testid={testId}>
+    <div className="rounded-2xl border border-white/[0.07] bg-elevated/80 p-4" data-testid={testId}>
       <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text-muted"><Icon className={cn("h-4 w-4", color)} /> {label}</div>
       <div className={cn("mt-2 font-heading text-2xl font-extrabold", color)}>{value}</div>
       {sub && <div className="mt-1 text-xs text-text-muted">{sub}</div>}
@@ -335,7 +335,7 @@ function StatCard({ icon: Icon, label, value, sub, tone, testId }: { icon: typeo
 function ScopeToggle({ label, hint, checked, onChange, disabled, testId }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; testId: string }) {
   return (
     <label className={cn("flex cursor-pointer items-start gap-3 rounded-xl border p-3", checked ? "border-primary/40 bg-primary/[0.07]" : "border-white/10 bg-white/[0.02]")}>
-      <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#7568FF]" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} data-testid={testId} />
+      <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} data-testid={testId} />
       <span><b className="text-white">{label}</b><span className="mt-0.5 block text-xs text-text-muted">{hint}</span></span>
     </label>
   );
@@ -361,7 +361,7 @@ function IconBtn({ children, label, onClick, danger, disabled, testId }: { child
 function Modal({ title, children, onClose, testId }: { title: string; children: React.ReactNode; onClose: () => void; testId: string }) {
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label={title} data-testid={testId}>
-      <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#0D1426] p-5 shadow-2xl">
+      <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-elevated p-5 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
           <h3 className="flex items-center gap-2 font-heading text-lg font-bold text-white"><ShieldCheck className="h-5 w-5 text-secondary" /> {title}</h3>
           <button onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-text-muted hover:bg-white/5 hover:text-white"><X className="h-4 w-4" /></button>
@@ -429,7 +429,7 @@ function RuleModal({ rule, onClose, onSaved }: { rule?: Rule; onClose: () => voi
           </label>
         </div>
         <label className="flex items-start gap-2 text-sm text-text-secondary">
-          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#7568FF]" checked={mgmt} onChange={(e) => setMgmt(e.target.checked)} data-testid="rule-mgmt" />
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={mgmt} onChange={(e) => setMgmt(e.target.checked)} data-testid="rule-mgmt" />
           <span><b className="text-white">Admin access (management network)</b><br />Also allowed into the Admin Panel when the Admin scope is protected.</span>
         </label>
         <label className="block space-y-1.5">
@@ -473,11 +473,11 @@ function MyIpModal({ ip, onClose, onSaved }: { ip: string; onClose: () => void; 
           <input className={inputClass} value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Head Office" data-testid="my-ip-label" />
         </label>
         <label className="flex items-start gap-2 text-text-secondary">
-          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#7568FF]" checked={mgmt} onChange={(e) => setMgmt(e.target.checked)} />
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={mgmt} onChange={(e) => setMgmt(e.target.checked)} />
           <span>Admin access (management network)</span>
         </label>
         <label className="flex items-start gap-2 text-text-secondary">
-          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#7568FF]" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="my-ip-confirm" />
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="my-ip-confirm" />
           <span>I confirm this is a trusted FE network.</span>
         </label>
         {error && <Notice kind="error">{error}</Notice>}
@@ -505,7 +505,7 @@ function EnableModal({ data, onClose, onConfirm }: { data: Overview; onClose: ()
         <p>Every other network will get an “Access restricted” page (HTTP 403). Open Live Arena streams from blocked networks are cut within seconds.</p>
         <p className="text-xs text-text-muted">If access is ever lost, a server operator can run <code>node --env-file=… scripts/ip-security.mjs disable</code> on the server console.</p>
         <label className="flex items-start gap-2">
-          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#7568FF]" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="enable-confirm" />
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="enable-confirm" />
           <span>I have checked the whitelist and want to turn IP restriction on.</span>
         </label>
         {!ready && <Notice kind="error">Add your current IP with “Whitelist my current IP” (with Admin access) before turning restriction on.</Notice>}

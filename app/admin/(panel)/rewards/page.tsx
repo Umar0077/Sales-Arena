@@ -35,7 +35,7 @@ export default function SpinRewardsPage() {
       </div>
       <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_480px]">
         <PrizesTab onCatalog={onCatalog} />
-        <div className="rounded-2xl border border-white/[0.07] bg-[#0D1426]/70 p-5">
+        <div className="rounded-2xl border border-white/[0.07] bg-elevated/70 p-5">
           <h2 className="mb-3 font-heading text-lg font-bold text-white">Live wheel preview</h2>
           {wheel.length ? <SpinnerPreview prizes={wheel} /> : <p className="text-sm text-text-muted">No prizes on the wheel yet.</p>}
         </div>

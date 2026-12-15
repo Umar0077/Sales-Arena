@@ -140,7 +140,7 @@ export default function AdminIntegrationsPage() {
         <button
           onClick={fetchHealth}
           disabled={loadingHealth}
-          className="flex items-center gap-2 self-start sm:self-auto px-3.5 py-1.5 rounded-xl border border-white/10 bg-[#0D1426] text-xs font-semibold text-white hover:bg-white/5 active:scale-95 transition-all disabled:opacity-50"
+          className="flex items-center gap-2 self-start sm:self-auto px-3.5 py-1.5 rounded-xl border border-white/10 bg-elevated text-xs font-semibold text-white hover:bg-white/5 active:scale-95 transition-all disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loadingHealth ? "animate-spin text-secondary" : ""}`} />
           <span>Refresh Health</span>
@@ -150,7 +150,7 @@ export default function AdminIntegrationsPage() {
       {/* Primary Integration Health Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {/* Upstream Safe Quote API */}
-        <div className={`rounded-2xl border p-4 backdrop-blur-md ${isUpstreamOk ? "border-emerald-500/30 bg-[#0D1426]/90 glow-success" : isConfigured ? "border-amber-500/30 bg-[#0D1426]/90" : "border-white/10 bg-[#0D1426]/90"}`}>
+        <div className={`rounded-2xl border p-4 backdrop-blur-md ${isUpstreamOk ? "border-emerald-500/30 bg-elevated/90 glow-success" : isConfigured ? "border-amber-500/30 bg-elevated/90" : "border-white/10 bg-elevated/90"}`}>
           <div className="flex items-center justify-between text-muted text-xs font-semibold mb-1">
             <span>SAFE QUOTE API</span>
             <Radio className={`w-4 h-4 ${isUpstreamOk ? "text-emerald-400 animate-pulse" : "text-muted"}`} />
@@ -164,7 +164,7 @@ export default function AdminIntegrationsPage() {
         </div>
 
         {/* PostgreSQL Database */}
-        <div className={`rounded-2xl border p-4 backdrop-blur-md ${isDbOk ? "border-emerald-500/30 bg-[#0D1426]/90" : "border-amber-500/30 bg-[#0D1426]/90"}`}>
+        <div className={`rounded-2xl border p-4 backdrop-blur-md ${isDbOk ? "border-emerald-500/30 bg-elevated/90" : "border-amber-500/30 bg-elevated/90"}`}>
           <div className="flex items-center justify-between text-muted text-xs font-semibold mb-1">
             <span>POSTGRESQL DB</span>
             <Database className={`w-4 h-4 ${isDbOk ? "text-emerald-400" : "text-amber-400"}`} />
@@ -178,7 +178,7 @@ export default function AdminIntegrationsPage() {
         </div>
 
         {/* SSE Event Worker */}
-        <div className="rounded-2xl border border-white/10 bg-[#0D1426]/90 p-4 backdrop-blur-md">
+        <div className="rounded-2xl border border-white/10 bg-elevated/90 p-4 backdrop-blur-md">
           <div className="flex items-center justify-between text-muted text-xs font-semibold mb-1">
             <span>SSE CONSUMER</span>
             <Activity className="w-4 h-4 text-secondary" />
@@ -193,7 +193,7 @@ export default function AdminIntegrationsPage() {
       </div>
 
       {/* Reconciliation Card */}
-      <div className="rounded-3xl border border-white/10 bg-[#0D1426]/90 p-6 backdrop-blur-md space-y-4">
+      <div className="rounded-3xl border border-white/10 bg-elevated/90 p-6 backdrop-blur-md space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/5 pb-4">
           <div>
             <h3 className="font-heading font-bold text-white text-base">
@@ -221,7 +221,7 @@ export default function AdminIntegrationsPage() {
       </div>
 
       {/* Webhook Payload Simulator */}
-      <div className="rounded-3xl border border-white/10 bg-[#0D1426]/90 p-6 backdrop-blur-md space-y-4">
+      <div className="rounded-3xl border border-white/10 bg-elevated/90 p-6 backdrop-blur-md space-y-4">
         <div className="flex items-center justify-between border-b border-white/5 pb-3">
           <div className="flex items-center gap-2 font-heading font-bold text-sm text-white">
             <Terminal className="w-4 h-4 text-secondary" />
@@ -244,7 +244,7 @@ export default function AdminIntegrationsPage() {
             rows={8}
             value={testPayload}
             onChange={(e) => setTestPayload(e.target.value)}
-            className="w-full p-3 rounded-2xl bg-[#070B16] border border-white/10 font-mono text-xs text-secondary focus:outline-none focus:border-secondary/50"
+            className="w-full p-3 rounded-2xl bg-background border border-white/10 font-mono text-xs text-secondary focus:outline-none focus:border-secondary/50"
           />
         </div>
 

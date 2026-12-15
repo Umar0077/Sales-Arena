@@ -159,7 +159,7 @@ export function PeriodScreen({ kind }: { kind: "weekly" | "monthly" }) {
                 return p.target === null ? "Set it in Admin → Targets" : `${formatPercent(p.percent)} reached · ${p.remaining} to go`;
               })(),
             },
-            { label: "Submitted leads", value: view.submitted, icon: Send, accent: "#8B5CFF", testId: "period-submitted" },
+            { label: "Submitted leads", value: view.submitted, icon: Send, accent: "#A8C0D8", testId: "period-submitted" },
             { label: "Closed rate", value: Math.round(view.closeRate), icon: Percent, accent: "#FFC857", format: (v) => `${Math.round(v)}%` },
             // Live: cash earned this period from PostgreSQL bonus_awards (not paid; cancelled/reversed excluded).
             liveMode
@@ -177,7 +177,7 @@ export function PeriodScreen({ kind }: { kind: "weekly" | "monthly" }) {
               label: periodMetrics?.summary ? "Active Closers" : "Qualified agents",
               value: periodMetrics?.summary ? periodMetrics.summary.activeClosers : view.qualified,
               icon: Users,
-              accent: "#FF7AD9",
+              accent: "#F6D98B",
               sub: periodMetrics?.summary
                 ? `${periodMetrics.summary.returned} ret · ${periodMetrics.summary.rejected} rej`
                 : (kind === "monthly" ? `${daysLeft} days left this month` : undefined),

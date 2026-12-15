@@ -72,7 +72,7 @@ export function BalancesTab({ onHistory }: { onHistory: (userCode: string) => vo
             <td className={td}>{fmtDate(a.last_spin_at)}</td>
             <td className={td}>
               <label className="inline-flex items-center gap-2 text-xs">
-                <input type="checkbox" checked={a.spin_eligible} onChange={(e) => toggle(a.user_code, e.target.checked)} className="h-4 w-4 accent-[#7568FF]" />
+                <input type="checkbox" checked={a.spin_eligible} onChange={(e) => toggle(a.user_code, e.target.checked)} className="h-4 w-4 accent-primary" />
                 {a.spin_eligible ? "Eligible" : "Excluded"}
               </label>
             </td>

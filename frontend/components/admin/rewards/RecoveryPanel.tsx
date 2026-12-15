@@ -163,13 +163,13 @@ export function RecoveryPanel({ onCreated }: { onCreated: () => void }) {
         <label className="space-y-1.5">
           <span className={lbl}>Bonuses</span>
           <select className={inputClass} value={audience} onChange={(e) => setAudience(e.target.value as typeof audience)} data-testid="scan-audience">
-            <option value="all" className="bg-[#0D1426]">All</option>
-            <option value="senior" className="bg-[#0D1426]">Senior</option>
-            <option value="junior" className="bg-[#0D1426]">Junior</option>
+            <option value="all" className="bg-elevated">All</option>
+            <option value="senior" className="bg-elevated">Senior</option>
+            <option value="junior" className="bg-elevated">Junior</option>
           </select>
         </label>
         <label className="flex items-center gap-2 pb-2 text-xs text-text-secondary">
-          <input type="checkbox" className="h-4 w-4 accent-[#7568FF]" checked={includeBackfill} onChange={(e) => setIncludeBackfill(e.target.checked)} />
+          <input type="checkbox" className="h-4 w-4 accent-primary" checked={includeBackfill} onChange={(e) => setIncludeBackfill(e.target.checked)} />
           Also allow historical-import (backfill) sales
         </label>
         <PrimaryButton onClick={doScan} disabled={busy} data-testid="scan-run"><Search className="h-4 w-4" /> {busy && !scan ? "Scanning…" : "Scan (read-only)"}</PrimaryButton>
@@ -200,7 +200,7 @@ export function RecoveryPanel({ onCreated }: { onCreated: () => void }) {
                   {scan.items.map((i) => (
                     <tr key={keyOf(i)} data-testid="scan-item" data-agent={i.userCode} data-source={i.source}>
                       <td className="px-3 py-2">
-                        <input type="checkbox" className="h-4 w-4 accent-[#7568FF]" data-testid="pick-item" aria-label={`Apply for ${i.agentName}`} checked={picked.has(keyOf(i))}
+                        <input type="checkbox" className="h-4 w-4 accent-primary" data-testid="pick-item" aria-label={`Apply for ${i.agentName}`} checked={picked.has(keyOf(i))}
                           onChange={(e) => setPicked((s) => { const n = new Set(s); if (e.target.checked) n.add(keyOf(i)); else n.delete(keyOf(i)); return n; })} />
                       </td>
                       <td className="px-3 py-2 text-white">{i.agentName}<div className="text-text-muted">{i.userCode}</div></td>
@@ -239,11 +239,11 @@ export function RecoveryPanel({ onCreated }: { onCreated: () => void }) {
                 <textarea className={cn(inputClass, "min-h-[56px]")} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} data-testid="recovery-reason" />
               </label>
               <label className="flex items-center gap-2 text-xs text-text-secondary">
-                <input type="checkbox" className="h-4 w-4 accent-[#7568FF]" checked={announce} onChange={(e) => setAnnounce(e.target.checked)} />
+                <input type="checkbox" className="h-4 w-4 accent-primary" checked={announce} onChange={(e) => setAnnounce(e.target.checked)} />
                 Show a celebration popup on the Live Arena for these (off by default for historical corrections)
               </label>
               <label className="flex items-center gap-2 text-xs text-text-secondary">
-                <input type="checkbox" className="h-4 w-4 accent-[#7568FF]" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="recovery-confirm" />
+                <input type="checkbox" className="h-4 w-4 accent-primary" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="recovery-confirm" />
                 I confirm these sales genuinely reached the proposed tiers and approve the upgrades (status “earned”, not paid).
               </label>
               <PrimaryButton onClick={approve} disabled={busy || !sure || picked.size === 0 || reason.trim().length < 10} data-testid="recovery-approve">

@@ -97,19 +97,19 @@ export default function SystemHealthPage() {
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4" data-testid="health-cards">
-        <div className="rounded-2xl border border-white/[0.07] bg-[#0B1122]/80 p-4">
+        <div className="rounded-2xl border border-white/[0.07] bg-elevated/80 p-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-white"><Database className="h-4 w-4 text-secondary" /> Database <Dot ok={info.database.connected} /></div>
           <p className="mt-2 text-xs text-text-muted">{info.database.connected ? `${info.database.name} · ${info.database.version} · ${info.database.latencyMs} ms` : info.database.error}</p>
         </div>
-        <div className="rounded-2xl border border-white/[0.07] bg-[#0B1122]/80 p-4">
+        <div className="rounded-2xl border border-white/[0.07] bg-elevated/80 p-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-white"><History className="h-4 w-4 text-secondary" /> Migrations <Dot ok={info.migrations.ok && pending.length === 0} warn={pending.length > 0} /></div>
           <p className="mt-2 text-xs text-text-muted">{!info.migrations.ok ? info.migrations.error : pending.length ? `Pending: ${pending.join(", ")}` : `All ${info.migrations.versions?.length ?? 0} applied`}</p>
         </div>
-        <div className="rounded-2xl border border-white/[0.07] bg-[#0B1122]/80 p-4">
+        <div className="rounded-2xl border border-white/[0.07] bg-elevated/80 p-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-white"><Wifi className="h-4 w-4 text-secondary" /> Safe Quote API <Dot ok={info.safeQuote.ok} /></div>
           <p className="mt-2 text-xs text-text-muted">{info.safeQuote.ok ? `Reachable · ${info.safeQuote.latencyMs ?? "?"} ms` : info.safeQuote.error ?? "Unreachable"}</p>
         </div>
-        <div className="rounded-2xl border border-white/[0.07] bg-[#0B1122]/80 p-4">
+        <div className="rounded-2xl border border-white/[0.07] bg-elevated/80 p-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-white"><Radio className="h-4 w-4 text-secondary" /> Live sync (SSE) <Dot ok={info.sse.status === "connected"} warn={!info.syncEnabled} /></div>
           <p className="mt-2 text-xs text-text-muted">
             {info.syncEnabled ? `${info.sse.status} · ${info.sse.salesPersisted} stored since start · last stored ${fmtDate(info.sse.lastPersistedAt)}` : "Background sync disabled on this server"}

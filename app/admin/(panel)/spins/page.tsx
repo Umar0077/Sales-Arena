@@ -97,7 +97,7 @@ export default function AdminSpinsPage() {
       </div>
 
       {/* Table */}
-      <div className="rounded-3xl border border-white/10 bg-[#0D1426]/90 overflow-hidden backdrop-blur-md">
+      <div className="rounded-3xl border border-white/10 bg-elevated/90 overflow-hidden backdrop-blur-md">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-white/5 bg-surface/40 font-mono text-[11px] uppercase text-muted">
@@ -180,7 +180,7 @@ export default function AdminSpinsPage() {
       {/* Inspect Detail Modal */}
       {inspectSpin && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="relative w-full max-w-md rounded-3xl border border-white/10 bg-[#0D1426] p-6 shadow-2xl">
+          <div className="relative w-full max-w-md rounded-3xl border border-white/10 bg-elevated p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/5 pb-3 mb-4">
               <h3 className="font-heading font-bold text-lg text-white">
                 Spin Transaction Receipt

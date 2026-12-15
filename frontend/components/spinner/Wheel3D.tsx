@@ -1,5 +1,6 @@
 "use client";
 
+import { useArenaTheme } from "@/frontend/theme/arena-theme";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
@@ -211,7 +212,8 @@ export function Wheel3D({
   }, [faceMaterial, baseTex, glowTex, segAngle]);
 
   const brushed = useMemo(() => makeBrushedTexture(), []);
-  const halo = useMemo(() => makeHaloTexture("rgba(139,92,255,0.55)", "rgba(34,211,255,0.16)"), []);
+  const { isChristmas } = useArenaTheme();
+  const halo = useMemo(() => (isChristmas ? makeHaloTexture("rgba(139,92,255,0.55)", "rgba(34,211,255,0.16)") : makeHaloTexture("rgba(212,175,55,0.5)", "rgba(168,192,216,0.14)")), [isChristmas]);
   const logo = useMemo(() => {
     const t = new THREE.TextureLoader().load("/brand/logo-mark.webp");
     t.colorSpace = THREE.SRGBColorSpace;

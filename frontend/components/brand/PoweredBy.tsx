@@ -37,10 +37,13 @@ export function PoweredByBadge({ className, size = "md" }: { className?: string;
   );
 }
 
-/** Floating version, bottom-right. The Live Arena uses the large glowing badge (smaller on phones). */
+/** Floating version, bottom-right on desktop; in-flow footer on phones and tablets. The Live Arena uses the large glowing badge (smaller on phones). */
 export function PoweredBy({ className, size = "md" }: { className?: string; size?: "md" | "lg" }) {
   return (
-    <div className={cn("pointer-events-none fixed bottom-3 right-3 z-[95] sm:bottom-4 sm:right-4", className)}>
+    /* Below the desktop breakpoint the badge sits in the normal page flow (centred, after the content) so it can never
+       cover buttons, forms or navigation; from lg up it floats bottom-right exactly as on the TV. The arena variant keeps
+       clear of the fixed live ticker. */
+    <div className={cn("pb-float pointer-events-none relative z-[95] flex justify-center px-3 pb-3 pt-2 lg:fixed lg:bottom-4 lg:right-4 lg:block lg:p-0", size === "lg" && "pb-16 lg:pb-0", className)}>
       {size === "lg" ? (
         <>
           <PoweredByBadge size="md" className="sm:hidden" />

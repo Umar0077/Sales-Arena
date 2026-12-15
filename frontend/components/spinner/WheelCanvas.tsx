@@ -13,7 +13,8 @@ import { usePerfStore } from "@/frontend/performance/perf-store";
 import { useSettingsStore } from "@/frontend/stores/settings-store";
 import { QUALITY_PRESETS } from "@/frontend/performance/quality";
 import { useReducedMotion } from "@/frontend/performance/reduced-motion";
-import { WHEEL_THEMES, segmentColors } from "@/frontend/features/spins/wheel-theme";
+import { resolveWheelTheme, segmentColors } from "@/frontend/features/spins/wheel-theme";
+import { useArenaTheme } from "@/frontend/theme/arena-theme";
 import { cn } from "@/shared/utils";
 
 export interface WheelCanvasProps {
@@ -61,7 +62,9 @@ const noopSubscribe = () => () => {};
 
 /** Visual settings for the wheel, derived from admin settings. */
 export function useWheelLook(rewards: Reward[]): WheelLook {
-  const theme = useSettingsStore((s) => s.spinnerTheme);
+  const themeId = useSettingsStore((s) => s.spinnerTheme);
+  const { isChristmas } = useArenaTheme();
+  const t = useMemo(() => resolveWheelTheme(themeId, isChristmas), [themeId, isChristmas]);
   const mode = useSettingsStore((s) => s.segmentColorMode);
   const glow = useSettingsStore((s) => s.glowIntensity);
   const lights = useSettingsStore((s) => s.spinnerLights);
@@ -79,11 +82,10 @@ export function useWheelLook(rewards: Reward[]): WheelLook {
 
   const colorsKey = rewards.map((r) => r.color).join(",");
   const colors = useMemo(
-    () => segmentColors(rewards, theme, mode),
+    () => segmentColors(rewards, t, mode),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [colorsKey, rewards.length, theme, mode],
+    [colorsKey, rewards.length, t, mode],
   );
-  const t = WHEEL_THEMES[theme] ?? WHEEL_THEMES.neon;
   return useMemo(
     () => ({ colors, leds: t.leds, accent: t.accent, glow, lights, lightSpeed, reducedMotion, fontVersion }),
     [colors, t, glow, lights, lightSpeed, reducedMotion, fontVersion],
@@ -107,6 +109,8 @@ export function WheelCanvas({
   const quality = useSettingsStore((s) => s.quality);
   const autoQuality = useSettingsStore((s) => s.autoQuality);
   const look = useWheelLook(rewards);
+  const { isChristmas: xmasWheel } = useArenaTheme();
+  const lamp = xmasWheel ? ["#FF3DB4", "#22D3FF", "#B58CFF", "#5FE6FF", "#FF66C4"] : ["#D4AF37", "#FFE2A0", "#7FA8D6", "#FFE2A0", "#FFE2A0"];
 
   // null on the server and during hydration, so both render the same placeholder.
   const hasWebGL = useSyncExternalStore(noopSubscribe, detectWebGL, () => null);
@@ -186,15 +190,15 @@ export function WheelCanvas({
         >
           <ambientLight intensity={0.35} />
           <spotLight position={[0, 7, 8]} angle={0.6} penumbra={0.7} intensity={60} color="#ffffff" />
-          <pointLight position={[-6, -2, 4]} intensity={30} color="#FF3DB4" />
-          <pointLight position={[6, -2, 4]} intensity={30} color="#22D3FF" />
+          <pointLight position={[-6, -2, 4]} intensity={30} color={lamp[0]} />
+          <pointLight position={[6, -2, 4]} intensity={30} color={lamp[1]} />
 
           {/* Local reflection environment (no network): soft studio panels for the chrome. */}
           <Environment resolution={q.envResolution} frames={1}>
             <Lightformer form="rect" intensity={3} position={[0, 5, 5]} scale={[10, 2, 1]} color="#ffffff" />
-            <Lightformer form="rect" intensity={2.2} position={[-6, 0, 3]} scale={[2, 8, 1]} color="#B58CFF" />
-            <Lightformer form="rect" intensity={2.2} position={[6, 0, 3]} scale={[2, 8, 1]} color="#5FE6FF" />
-            <Lightformer form="ring" intensity={1.5} position={[0, -4, 4]} scale={4} color="#FF66C4" />
+            <Lightformer form="rect" intensity={2.2} position={[-6, 0, 3]} scale={[2, 8, 1]} color={lamp[2]} />
+            <Lightformer form="rect" intensity={2.2} position={[6, 0, 3]} scale={[2, 8, 1]} color={lamp[3]} />
+            <Lightformer form="ring" intensity={1.5} position={[0, -4, 4]} scale={4} color={lamp[4]} />
           </Environment>
 
           <group position={[0, -0.05, 0]}>

@@ -17,7 +17,7 @@ import type { Prize } from "./PrizesTab";
 const FALLBACK_PRIZES: Reward[] = [
   { id: "prev_1", title: "$100 Cash Bonus", description: "Instant cash reward", icon: "trophy", color: "#FFC857", active: true, quantity: null, weight: 0.4, order: 0 },
   { id: "prev_2", title: "$50 Gift Card", description: "Digital gift card", icon: "gift", color: "#36E0B5", active: true, quantity: null, weight: 0.35, order: 1 },
-  { id: "prev_3", title: "Extra PTO Hour", description: "1 hour paid time off", icon: "sparkles", color: "#8B5CFF", active: true, quantity: null, weight: 0.25, order: 2 },
+  { id: "prev_3", title: "Extra PTO Hour", description: "1 hour paid time off", icon: "sparkles", color: "#4C7BB0", active: true, quantity: null, weight: 0.25, order: 2 },
 ];
 
 type PreviewStage = "notification" | "spinning" | "reveal";
@@ -171,7 +171,7 @@ export function PreviewTab() {
             {/* 1. Allocation Notification Preview */}
             <div
               data-testid="preview-allocation-card"
-              className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gold/35 bg-[#0C1226]/90 p-4"
+              className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gold/35 bg-elevated/90 p-4"
             >
               <div className="flex items-center gap-3">
                 <div className="grid h-12 w-12 place-items-center overflow-hidden rounded-xl bg-white/10">
@@ -202,7 +202,7 @@ export function PreviewTab() {
             </div>
 
             {/* 2. Wheel Animation */}
-            <div className="relative h-[360px] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#070B16]" data-testid="preview-wheel-box">
+            <div className="relative h-[360px] w-full overflow-hidden rounded-2xl border border-white/10 bg-background" data-testid="preview-wheel-box">
               <WheelCanvas
                 rewards={wheelPrizes}
                 activeSpinPlan={plan}
@@ -218,7 +218,7 @@ export function PreviewTab() {
             {stage === "reveal" && wonReward && (
               <div
                 data-testid="preview-prize-reveal"
-                className="rounded-2xl border border-gold/45 bg-gradient-to-b from-[#1A1338] via-[#0E1430] to-[#0A0F22] p-6 text-center shadow-[0_0_50px_-15px_rgba(255,200,87,0.4)]"
+                className="rounded-2xl border border-gold/45 bg-gradient-to-b from-[#213852] via-[#14263C] to-background p-6 text-center shadow-[0_0_50px_-15px_rgba(255,200,87,0.4)]"
               >
                 <p className="text-xs font-bold uppercase tracking-[0.3em] text-secondary">
                   PRIZE UNLOCKED · LOCAL PREVIEW ONLY

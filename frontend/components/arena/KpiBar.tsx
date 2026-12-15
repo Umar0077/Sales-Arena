@@ -79,14 +79,14 @@ export const KpiBar = memo(function KpiBar({ stats, showSpinCredits = true }: { 
 
       {/* 5. Spin credits (Spin & Win screen only) */}
       {showSpinCredits && (
-        <Card accent="#7568FF" label="SPIN CREDITS" icon={<Disc3 className="h-4 w-4" />} testId="kpi-spin-credits">
+        <Card accent="#D4AF37" label="SPIN CREDITS" icon={<Disc3 className="h-4 w-4" />} testId="kpi-spin-credits">
           <div className="font-heading font-black text-primary kpi-number">{unlockedCount === null ? dash : <AnimatedCounter value={unlockedCount} />}</div>
           <div className="ac-kpi__sub font-mono text-secondary">{availableCount === null ? "Spin credits unavailable" : `${availableCount} spin credit${availableCount === 1 ? "" : "s"} ready`}</div>
         </Card>
       )}
 
       {/* 6. Active Agents on Floor (spans the last row when there are five cards, so no gap is left) */}
-      <Card accent="#FF7AD9" label="ACTIVE AGENTS" icon={<Users className="h-4 w-4" />} className={showSpinCredits ? "" : "col-span-2 sm:col-span-2 lg:col-span-1"}>
+      <Card accent="#A8C0D8" label="ACTIVE AGENTS" icon={<Users className="h-4 w-4" />} className={showSpinCredits ? "" : "col-span-2 sm:col-span-2 lg:col-span-1"}>
         <div className="font-heading font-black text-white kpi-number">{activeCount === null ? dash : <AnimatedCounter value={activeCount} />}</div>
         <div className="ac-kpi__sub font-mono">{activeSub}</div>
       </Card>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useArenaTheme } from "@/frontend/theme/arena-theme";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { X, Disc3, Loader2 } from "lucide-react";
@@ -54,6 +55,9 @@ export function SpinStage({ agentId, agent: agentProp, demo = false, reducedMoti
   const rewards = useArenaStore((s) => s.rewards);
   const storeAgent = useArenaStore((s) => s.agents.find((a) => a.id === agentId));
   const agent = demo ? DEMO_AGENT : (storeAgent ?? agentProp);
+  const { isChristmas } = useArenaTheme();
+  // The built-in demo agent's placeholder avatar follows the Midnight Royal gold; real agents keep their own hue.
+  const avatarHue = demo && !isChristmas ? 43 : (agent?.hue ?? 268);
   const team = useArenaStore((s) => s.teams.find((t) => t.id === agent?.teamId));
   const sales = useArenaStore((s) => s.sales);
   const spins = useArenaStore((s) => s.spins);
@@ -269,7 +273,7 @@ export function SpinStage({ agentId, agent: agentProp, demo = false, reducedMoti
           <p className="text-[11px] font-bold tracking-[0.25em] text-secondary">NOW SPINNING</p>
           <div
             className="mx-auto mt-3 grid h-16 w-16 place-items-center rounded-2xl font-heading text-xl font-bold text-white"
-            style={{ background: `linear-gradient(135deg, hsl(${agent.hue} 75% 55%), hsl(${(agent.hue + 40) % 360} 70% 38%))` }}
+            style={{ background: `linear-gradient(135deg, hsl(${avatarHue} 75% 55%), hsl(${(avatarHue + 40) % 360} 70% 38%))` }}
           >
             {agent.initials}
           </div>
@@ -304,7 +308,7 @@ export function SpinStage({ agentId, agent: agentProp, demo = false, reducedMoti
               "relative inline-flex w-full items-center justify-center gap-3 rounded-2xl px-8 py-5 font-heading text-xl font-extrabold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-secondary/50",
               busy
                 ? "cursor-default bg-white/10 text-white"
-                : "spin-cta bg-gradient-to-r from-[#22D3FF] via-[#8B5CFF] to-[#FF3DB4] text-white shadow-[0_14px_44px_-10px_rgba(139,92,255,0.9)] hover:scale-[1.03] active:scale-[0.97] disabled:opacity-40 disabled:hover:scale-100",
+                : "spin-cta bg-[image:var(--arena-spin-cta)] text-[color:var(--arena-spin-cta-text)] shadow-[var(--arena-spin-cta-shadow)] hover:scale-[1.03] active:scale-[0.97] disabled:opacity-40 disabled:hover:scale-100",
             )}
           >
             {busy && state !== "result" ? <Loader2 className="h-6 w-6 animate-spin" /> : <Disc3 className="h-6 w-6" />}

@@ -188,7 +188,7 @@ export function CarrierWeightingManager({
       {/* 1. Top Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-3">
         <div
-          className="rounded-2xl border border-amber-400/30 bg-[#0D1426]/90 p-5 shadow-lg"
+          className="rounded-2xl border border-amber-400/30 bg-elevated/90 p-5 shadow-lg"
           data-testid="summary-half-credit"
         >
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-amber-300">
@@ -205,7 +205,7 @@ export function CarrierWeightingManager({
         </div>
 
         <div
-          className="rounded-2xl border border-emerald-400/30 bg-[#0D1426]/90 p-5 shadow-lg"
+          className="rounded-2xl border border-emerald-400/30 bg-elevated/90 p-5 shadow-lg"
           data-testid="summary-full-credit"
         >
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-emerald-300">
@@ -222,7 +222,7 @@ export function CarrierWeightingManager({
         </div>
 
         <div
-          className="rounded-2xl border border-secondary/30 bg-[#0D1426]/90 p-5 shadow-lg"
+          className="rounded-2xl border border-secondary/30 bg-elevated/90 p-5 shadow-lg"
           data-testid="summary-default-credit"
         >
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-secondary">
@@ -290,7 +290,7 @@ export function CarrierWeightingManager({
         </div>
 
         {/* Carrier Table */}
-        <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#080D1B]">
+        <div className="overflow-x-auto rounded-xl border border-white/10 bg-background">
           <table
             className="w-full text-left text-sm"
             data-testid="carrier-weighting-table"
@@ -446,7 +446,7 @@ export function CarrierWeightingManager({
         {selectedItem && (
           <div
             data-testid="carrier-detail-panel"
-            className="rounded-2xl border border-primary/30 bg-[#0B1224] p-5 space-y-4"
+            className="rounded-2xl border border-primary/30 bg-elevated p-5 space-y-4"
           >
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-3">
               <div>
@@ -581,7 +581,7 @@ export function CarrierWeightingManager({
 
           <div
             data-testid="carrier-verifier-result"
-            className="rounded-2xl border border-secondary/30 bg-[#0B1224] p-4 space-y-2"
+            className="rounded-2xl border border-secondary/30 bg-elevated p-4 space-y-2"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-secondary flex items-center gap-1.5">
@@ -624,7 +624,7 @@ export function CarrierWeightingManager({
         description="Read-only audit of historical Corebridge Financial-SWIL sales in PostgreSQL. Because Arena queries compute credited totals dynamically from carrier names via sqlCarrierWeight, all historical and future SWIL sales automatically receive 1.0 credit without mutating raw transaction counts or paid bonus awards."
       >
         <div className="grid gap-4 sm:grid-cols-3 text-xs">
-          <div className="rounded-xl border border-white/10 bg-[#0B1224] p-4">
+          <div className="rounded-xl border border-white/10 bg-elevated p-4">
             <span className="text-text-muted flex items-center gap-1.5">
               <Database className="h-3.5 w-3.5 text-secondary" /> Historical SWIL
               Validated Sales
@@ -642,7 +642,7 @@ export function CarrierWeightingManager({
             </span>
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-[#0B1224] p-4">
+          <div className="rounded-xl border border-white/10 bg-elevated p-4">
             <span className="text-text-muted flex items-center gap-1.5">
               <FileCheck2 className="h-3.5 w-3.5 text-emerald-300" /> Effective
               Credited Value
@@ -659,7 +659,7 @@ export function CarrierWeightingManager({
             </span>
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-[#0B1224] p-4">
+          <div className="rounded-xl border border-white/10 bg-elevated p-4">
             <span className="text-text-muted flex items-center gap-1.5">
               <ShieldCheck className="h-3.5 w-3.5 text-gold" /> Financial &
               Ledger Safety
@@ -675,7 +675,7 @@ export function CarrierWeightingManager({
         </div>
 
         {swilAudit && swilAudit.sales.length > 0 && (
-          <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#080D1B]">
+          <div className="overflow-x-auto rounded-xl border border-white/10 bg-background">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-white/10 bg-white/[0.03] uppercase tracking-wider text-text-muted">
                 <tr>

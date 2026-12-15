@@ -23,7 +23,7 @@ import { PrizeReveal } from "./PrizeReveal";
 const SpinStage = dynamic(() => import("./SpinStage").then((m) => m.SpinStage), {
   ssr: false,
   loading: () => (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#070B16]/95">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/95">
       <div className="font-heading text-sm font-bold tracking-wider text-secondary animate-pulse">
         PREPARING 3D PRIZE WHEEL...
       </div>

@@ -135,7 +135,7 @@ export const DEFAULT_PROGRAMS: BonusProgram[] = [
     message: "{sales} VALIDATED SALES THIS MONTH!",
     rewardLine: "YOU'VE EARNED {amount} MONTHLY BONUS!",
     sound: "special",
-    accent: "#B58CFF",
+    accent: "#A8C0D8",
     popupSeconds: 8,
     leaderboardCount: 10,
     activeSince: null,

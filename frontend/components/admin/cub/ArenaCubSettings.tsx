@@ -407,7 +407,7 @@ function PreviewStudio({ cfg, set }: { cfg: ArenaCubConfig; set: (p: Partial<Are
       <div
         ref={boxRef}
         data-testid="cub-preview-stage"
-        className="relative h-[440px] overflow-hidden rounded-2xl border border-white/[0.07] bg-[radial-gradient(ellipse_at_50%_95%,rgba(124,58,237,0.28),transparent_60%),linear-gradient(180deg,#0B1124,#070B16)]"
+        className="relative h-[440px] overflow-hidden rounded-2xl border border-white/[0.07] bg-[radial-gradient(ellipse_at_50%_95%,rgba(212,175,55,0.28),transparent_60%),linear-gradient(180deg,#0B1124,#070B16)]"
       >
         <span className="absolute left-3 top-3 rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">Preview · scaled stage</span>
         {visible && view && (
@@ -632,11 +632,11 @@ function LiveControls({ save }: { cub: ArenaCubConfig; save: (p: Partial<ArenaCu
 
       <Field label="Send to" hint="Paired displays are identified by the server from their pairing; unpaired screens only get All / screen commands.">
         <select aria-label="Send to" value={scope} onChange={(e) => setScope(e.target.value as typeof scope)} className={cn(inputClass, "max-w-xs")} data-testid="cub-live-target">
-          <option value="all" className="bg-[#0D1426]">All Live Arena screens</option>
-          <option value="daily" className="bg-[#0D1426]">Daily Arena only</option>
-          <option value="weekly" className="bg-[#0D1426]">Weekly Arena only</option>
-          <option value="monthly" className="bg-[#0D1426]">Monthly Arena only</option>
-          {devices.length > 0 && <option value="devices" className="bg-[#0D1426]">Selected paired displays</option>}
+          <option value="all" className="bg-elevated">All Live Arena screens</option>
+          <option value="daily" className="bg-elevated">Daily Arena only</option>
+          <option value="weekly" className="bg-elevated">Weekly Arena only</option>
+          <option value="monthly" className="bg-elevated">Monthly Arena only</option>
+          {devices.length > 0 && <option value="devices" className="bg-elevated">Selected paired displays</option>}
         </select>
       </Field>
       {scope === "devices" && (

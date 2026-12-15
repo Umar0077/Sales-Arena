@@ -62,7 +62,7 @@ export function ArenaLeaderboard({ entries }: { entries: LeaderboardEntry[] }) {
                 <div
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-heading text-xs font-bold text-white"
                   style={{
-                    backgroundColor: isChristmas ? "#A61F32" : entry.team?.color || "#7568FF",
+                    backgroundColor: isChristmas ? "#A61F32" : entry.team?.color || "#D4AF37",
                   }}
                 >
                   {entry.agent.initials}

@@ -138,7 +138,17 @@ test("Scenario G: one silent reconciliation after 180 s — no reload, no extra 
 
   await page.clock.runFor(170_000); // not yet
   expect(calls.filter((c) => c === "/api/arena/config").length).toBe(configBefore);
-  await page.clock.runFor(10_000); // crosses 180 s
+  // The reconcile runs on the first background-sync tick at or after 180 s. Ticks are 15 s apart and their phase depends
+  // on when this page loaded, so it fires somewhere in [180 s, 195 s). Step the fake clock one second at a time (the
+  // page needs real time to answer each fetch) and require exactly one reconcile within one sync interval.
+  let steps = 10_000;
+  await page.clock.runFor(10_000); // now at 185 s since settle
+  for (let i = 0; i < 12 && calls.filter((c) => c === "/api/arena/config").length === configBefore; i++) {
+    await page.waitForTimeout(150); // real time for the in-flight sync check
+    await page.clock.runFor(1_000);
+    steps += 1_000;
+  }
+  expect(steps, "reconcile must not fire before 180 s and must fire within one 15 s sync tick").toBeLessThanOrEqual(10_000 + 12_000);
   await expect.poll(() => calls.filter((c) => c === "/api/arena/config").length).toBe(configBefore + 1);
   await expect.poll(() => calls.slice(before).filter((c) => c === "/api/arena/summary").length).toBeGreaterThan(0);
   for (const p of ["/api/arena/catalog", "/api/arena/display-settings", "/api/arena/programs", "/api/arena/targets", "/api/arena/spin/totals", "/api/arena/awards"])

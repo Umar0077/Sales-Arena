@@ -53,7 +53,7 @@ export function LoginForm({ next, dbConfigured }: { next: string; dbConfigured: 
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-        className="w-full max-w-md rounded-3xl border border-white/[0.08] bg-[#0B1122]/85 p-8 shadow-[0_30px_80px_-30px_rgba(117,104,255,0.55)] backdrop-blur-xl"
+        className="w-full max-w-md rounded-3xl border border-white/[0.08] bg-elevated/90 p-8 shadow-[0_30px_80px_-30px_rgba(212,175,55,0.35)] backdrop-blur-xl"
         aria-labelledby="login-title"
         noValidate
       >
@@ -101,7 +101,7 @@ export function LoginForm({ next, dbConfigured }: { next: string; dbConfigured: 
         <button
           type="submit"
           disabled={busy || !dbConfigured || !email || !password}
-          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-[#8B5CFF] px-4 py-3 font-heading text-sm font-bold text-white shadow-lg shadow-primary/30 transition-all hover:brightness-110 disabled:opacity-50"
+          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-secondary px-4 py-3 font-heading text-sm font-bold text-white shadow-lg shadow-primary/30 transition-all hover:brightness-110 disabled:opacity-50"
           data-testid="login-submit"
         >
           <LogIn className="h-4 w-4" /> {busy ? "Signing in…" : "Sign in"}

@@ -1,24 +1,33 @@
 @import "tailwindcss";
+@import "./midnight-royal.css";
 
 @theme {
-  --color-background: #070B16;
-  --color-elevated: #0D1426;
-  --color-surface: #121C32;
-  --color-surface-hover: #1A2945;
-  --color-surface-border: rgba(117, 104, 255, 0.15);
-  
-  --color-primary: #7568FF;
-  --color-primary-hover: #8B80FF;
-  --color-secondary: #27D5FF;
-  --color-success: #36E0B5;
-  --color-gold: #FFC857;
+  /* Midnight Royal (app/midnight-royal.css). Christmas re-declares the originals in its own scope. */
+  --color-background: #101C30;
+  --color-elevated: #14263C;
+  --color-surface: #192C44;
+  --color-surface-hover: #213852;
+  --color-surface-border: rgba(54, 80, 106, 0.7);
+
+  --color-primary: #D4AF37;
+  --color-primary-hover: #F6D98B;
+  --color-secondary: #FFE2A0;
+  --color-success: #42E0B5;
+  --color-gold: #D4AF37;
   --color-warning: #FFB85C;
   --color-error: #FF647C;
   
-  --color-text-primary: #F5F7FF;
-  --color-text-secondary: #A6B3CC;
-  --color-text-muted: #7483A0;
+  --color-text-primary: #F5F1E8;
+  --color-text-secondary: #A8C0D8;
+  --color-text-muted: #839BB4;
 
+}
+
+/* Christmas keeps the ORIGINAL token values wherever its own block does not set one. */
+[data-arena-theme="christmas"] {
+  --color-surface-hover: #1A2945;
+  --color-secondary: #27D5FF;
+  --color-primary-hover: #8B80FF;
 }
 
 /* Sora everywhere. --font-sora is injected by next/font in app/layout.tsx.
@@ -59,23 +68,23 @@ button, input, select, textarea { font-family: inherit; }
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #070B16;
+  background: var(--color-background);
 }
 ::-webkit-scrollbar-thumb {
-  background: #1A2945;
+  background: var(--color-surface-hover);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #7568FF;
+  background: var(--color-primary);
 }
 
 /* Glow effects */
 .glow-primary {
-  box-shadow: 0 0 25px -5px rgba(117, 104, 255, 0.35);
+  box-shadow: 0 0 25px -5px rgb(var(--arena-accent-rgb) / 0.35);
 }
 
 .glow-cyan {
-  box-shadow: 0 0 25px -5px rgba(39, 213, 255, 0.35);
+  box-shadow: 0 0 25px -5px rgb(var(--arena-aux-rgb) / 0.35);
 }
 
 .glow-gold {
@@ -91,7 +100,7 @@ button, input, select, textarea { font-family: inherit; }
   background: rgba(18, 28, 50, 0.7);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(117, 104, 255, 0.15);
+  border: 1px solid rgb(var(--arena-accent-rgb) / 0.15);
 }
 
 .glass-panel-elevated {
@@ -105,8 +114,8 @@ button, input, select, textarea { font-family: inherit; }
 .arena-grid-bg {
   background-size: 40px 40px;
   background-image: 
-    linear-gradient(to right, rgba(117, 104, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(117, 104, 255, 0.04) 1px, transparent 1px);
+    linear-gradient(to right, rgb(var(--arena-accent-rgb) / 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--arena-accent-rgb) / 0.04) 1px, transparent 1px);
 }
 
 /* ---------- Stadium backdrop (frontend/components/layout/ArenaBackdrop.tsx) ---------- */
@@ -117,9 +126,9 @@ button, input, select, textarea { font-family: inherit; }
   overflow: hidden;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 120% 80% at 50% -10%, #2a1660 0%, transparent 55%),
-    radial-gradient(ellipse 90% 70% at 100% 100%, #062a44 0%, transparent 55%),
-    linear-gradient(180deg, #0b0a24 0%, #070b1c 45%, #050813 100%);
+    radial-gradient(ellipse 120% 80% at 50% -10%, var(--arena-backdrop-a) 0%, transparent 55%),
+    radial-gradient(ellipse 90% 70% at 100% 100%, var(--arena-backdrop-b) 0%, transparent 55%),
+    linear-gradient(180deg, var(--arena-backdrop-c) 0%, var(--arena-backdrop-d) 45%, var(--arena-backdrop-e) 100%);
 }
 
 .arena-backdrop__aurora {
@@ -132,12 +141,12 @@ button, input, select, textarea { font-family: inherit; }
 }
 .arena-backdrop__aurora--violet {
   width: 55vw; height: 55vw; left: -12vw; top: -18vw;
-  background: radial-gradient(circle, rgba(140, 82, 255, 0.75), transparent 65%);
+  background: radial-gradient(circle, rgb(var(--arena-violet-rgb) / 0.75), transparent 65%);
   animation: auroraDriftA 26s ease-in-out infinite alternate;
 }
 .arena-backdrop__aurora--cyan {
   width: 48vw; height: 48vw; right: -14vw; top: 18vh;
-  background: radial-gradient(circle, rgba(39, 213, 255, 0.55), transparent 65%);
+  background: radial-gradient(circle, rgb(var(--arena-aux-rgb) / 0.55), transparent 65%);
   animation: auroraDriftB 32s ease-in-out infinite alternate;
 }
 .arena-backdrop__aurora--gold {
@@ -153,10 +162,10 @@ button, input, select, textarea { font-family: inherit; }
   background-image:
     radial-gradient(1.5px 1.5px at 20px 30px, rgba(255, 255, 255, 0.9), transparent),
     radial-gradient(1px 1px at 120px 80px, rgba(180, 200, 255, 0.8), transparent),
-    radial-gradient(1.5px 1.5px at 200px 160px, rgba(39, 213, 255, 0.8), transparent),
+    radial-gradient(1.5px 1.5px at 200px 160px, rgb(var(--arena-aux-rgb) / 0.8), transparent),
     radial-gradient(1px 1px at 60px 200px, rgba(255, 255, 255, 0.7), transparent),
     radial-gradient(1.5px 1.5px at 260px 40px, rgba(255, 200, 87, 0.8), transparent),
-    radial-gradient(1px 1px at 160px 260px, rgba(190, 150, 255, 0.8), transparent);
+    radial-gradient(1px 1px at 160px 260px, rgb(var(--arena-star-rgb) / 0.8), transparent);
   background-size: 300px 300px;
   opacity: 0.45;
   animation: starTwinkle 6s ease-in-out infinite alternate;
@@ -192,8 +201,8 @@ button, input, select, textarea { font-family: inherit; }
   top: -64px;
   bottom: 0;
   background-image:
-    linear-gradient(to right, rgba(117, 104, 255, 0.22) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(39, 213, 255, 0.16) 1px, transparent 1px);
+    linear-gradient(to right, rgb(var(--arena-accent-rgb) / 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--arena-aux-rgb) / 0.16) 1px, transparent 1px);
   background-size: 64px 64px;
   animation: floorScroll 6s linear infinite;
   will-change: transform;
@@ -275,10 +284,10 @@ button, input, select, textarea { font-family: inherit; }
 /* ---------- Spin flow ---------- */
 .spin-stage-bg {
   background:
-    radial-gradient(ellipse 70% 55% at 50% 45%, rgba(139, 92, 255, 0.35), transparent 70%),
-    radial-gradient(ellipse 50% 40% at 15% 85%, rgba(255, 61, 180, 0.18), transparent 70%),
-    radial-gradient(ellipse 50% 40% at 85% 80%, rgba(34, 211, 255, 0.18), transparent 70%),
-    linear-gradient(180deg, #0B0A24 0%, #060914 100%);
+    radial-gradient(ellipse 70% 55% at 50% 45%, rgb(var(--arena-spin-a) / 0.35), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 15% 85%, rgb(var(--arena-spin-b) / 0.18), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 85% 80%, rgb(var(--arena-spin-c) / 0.18), transparent 70%),
+    linear-gradient(180deg, var(--arena-spin-base-a) 0%, var(--arena-spin-base-b) 100%);
 }
 .achv-rays, .reveal-rays {
   background: repeating-conic-gradient(from 0deg, rgba(255, 200, 87, 0.22) 0deg 6deg, transparent 6deg 18deg);
@@ -287,7 +296,7 @@ button, input, select, textarea { font-family: inherit; }
   animation: raysSpin 24s linear infinite;
 }
 .reveal-rays {
-  background: repeating-conic-gradient(from 0deg, rgba(139, 92, 255, 0.18) 0deg 5deg, transparent 5deg 12deg, rgba(34, 211, 255, 0.12) 12deg 15deg, transparent 15deg 22deg);
+  background: repeating-conic-gradient(from 0deg, rgb(var(--arena-ray-a) / 0.18) 0deg 5deg, transparent 5deg 12deg, rgb(var(--arena-ray-b) / 0.12) 12deg 15deg, transparent 15deg 22deg);
   animation-duration: 40s;
 }
 @keyframes raysSpin { to { transform: translate(-50%, -50%) rotate(360deg); } }
@@ -296,8 +305,8 @@ button, input, select, textarea { font-family: inherit; }
 
 .spin-cta { animation: ctaPulse 2.2s ease-in-out infinite; }
 @keyframes ctaPulse {
-  0%, 100% { filter: brightness(1); box-shadow: 0 12px 40px -10px rgba(139, 92, 255, 0.8), 0 0 0 0 rgba(255, 200, 87, 0.0); }
-  50% { filter: brightness(1.12); box-shadow: 0 16px 50px -8px rgba(139, 92, 255, 1), 0 0 0 8px rgba(255, 200, 87, 0.08); }
+  0%, 100% { filter: brightness(1); box-shadow: 0 12px 40px -10px rgb(var(--arena-cta-glow) / 0.8), 0 0 0 0 rgba(255, 200, 87, 0.0); }
+  50% { filter: brightness(1.12); box-shadow: 0 16px 50px -8px rgb(var(--arena-cta-glow) / 1), 0 0 0 8px rgba(255, 200, 87, 0.08); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -317,7 +326,7 @@ button, input, select, textarea { font-family: inherit; }
 
 /* Brand logo glow */
 .brand-glow {
-  filter: drop-shadow(0 0 10px rgba(117, 104, 255, 0.55)) drop-shadow(0 0 18px rgba(39, 213, 255, 0.25));
+  filter: drop-shadow(0 0 10px rgb(var(--arena-accent-rgb) / 0.55)) drop-shadow(0 0 18px rgb(var(--arena-aux-rgb) / 0.25));
 }
 
 /* Big numbers size themselves to their own card (container units), so they never
@@ -568,7 +577,7 @@ button, input, select, textarea { font-family: inherit; }
 .wtp-backdrop {
   background:
     radial-gradient(ellipse 46% 40% at 50% 40%, rgba(255, 200, 87, 0.22), transparent 70%),
-    radial-gradient(ellipse 70% 60% at 50% 100%, rgba(117, 104, 255, 0.22), transparent 70%),
+    radial-gradient(ellipse 70% 60% at 50% 100%, rgb(var(--arena-accent-rgb) / 0.22), transparent 70%),
     radial-gradient(ellipse 120% 90% at 50% 45%, rgba(8, 6, 22, 0.86) 30%, rgba(4, 4, 14, 0.95) 100%);
 }
 .wtp-rays {
@@ -629,14 +638,14 @@ button, input, select, textarea { font-family: inherit; }
    borders, gradients. Lite (performance) mode drops glows and animated light; reduced motion stops it.
    =================================================================================================== */
 .ac-kpi {
-  --ac: #7568ff;
+  --ac: var(--color-primary);
   position: relative;
   overflow: hidden;
   border-radius: 1.1rem;
   border: 1px solid color-mix(in srgb, var(--ac) 30%, transparent);
   background:
     radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--ac) 14%, transparent), transparent 60%),
-    linear-gradient(180deg, rgba(20, 28, 54, 0.92), rgba(10, 15, 31, 0.92));
+    linear-gradient(180deg, var(--arena-card-top), var(--arena-card-bottom));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 18px 40px -26px color-mix(in srgb, var(--ac) 70%, transparent);
   padding: 0.95rem 1.05rem 0.9rem;
 }
@@ -650,7 +659,7 @@ button, input, select, textarea { font-family: inherit; }
   opacity: 0.85;
 }
 .ac-kpi__head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.35rem; }
-.ac-kpi__label { min-width: 0; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #aab3d1; line-height: 1.25; }
+.ac-kpi__label { min-width: 0; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--arena-label); line-height: 1.25; }
 .ac-kpi__icon {
   display: grid; place-items: center; flex-shrink: 0; width: 1.9rem; height: 1.9rem; border-radius: 0.6rem;
   color: var(--ac);
@@ -659,23 +668,23 @@ button, input, select, textarea { font-family: inherit; }
 }
 .ac-kpi .kpi-number { font-size: clamp(1.6rem, 17cqi, 2.35rem); letter-spacing: -0.02em; }
 .tv-mode .ac-kpi .kpi-number { font-size: clamp(1.8rem, 19cqi, 3.25rem); }
-.ac-kpi__sub { margin-top: 0.3rem; font-size: 0.72rem; color: #8a93b3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-kpi__sub { margin-top: 0.3rem; font-size: 0.72rem; color: var(--arena-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-kpi__bar { margin-top: 0.55rem; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
-.ac-kpi__bar > div { height: 100%; border-radius: 999px; transition: width 0.7s ease; background: linear-gradient(90deg, color-mix(in srgb, var(--ac) 60%, #7568ff), var(--ac)); box-shadow: 0 0 12px color-mix(in srgb, var(--ac) 60%, transparent); }
+.ac-kpi__bar > div { height: 100%; border-radius: 999px; transition: width 0.7s ease; background: linear-gradient(90deg, color-mix(in srgb, var(--ac) 60%, var(--color-primary)), var(--ac)); box-shadow: 0 0 12px color-mix(in srgb, var(--ac) 60%, transparent); }
 
 /* Panels (feeds, achievements) */
 .ac-panel {
   position: relative;
   border-radius: 1.5rem;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  background: linear-gradient(180deg, rgba(18, 25, 48, 0.94), rgba(10, 15, 31, 0.94));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 24px 60px -40px rgba(117, 104, 255, 0.6);
+  background: linear-gradient(180deg, var(--arena-card-top), var(--arena-card-bottom));
+  box-shadow: var(--arena-shadow-card, inset 0 1px 0 rgba(255, 255, 255, 0.04)), 0 24px 60px -40px rgb(var(--arena-accent-rgb) / 0.6);
 }
 .ac-empty {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.55rem;
   padding: 1.75rem 1rem; text-align: center; border-radius: 1rem;
   border: 1px dashed rgba(255, 255, 255, 0.08);
-  background: radial-gradient(60% 80% at 50% 0%, rgba(117, 104, 255, 0.08), transparent 70%);
+  background: radial-gradient(60% 80% at 50% 0%, rgb(var(--arena-accent-rgb) / 0.08), transparent 70%);
 }
 .ac-empty__icon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 0.9rem; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); }
 
@@ -685,7 +694,7 @@ button, input, select, textarea { font-family: inherit; }
   background: radial-gradient(50% 55% at 50% 30%, rgba(255, 200, 87, 0.16), transparent 70%);
   pointer-events: none;
 }
-.ac-podium-spot--monthly { background: radial-gradient(50% 55% at 50% 30%, rgba(255, 200, 87, 0.22), transparent 70%), radial-gradient(45% 50% at 20% 60%, rgba(117, 104, 255, 0.14), transparent 70%), radial-gradient(45% 50% at 80% 60%, rgba(117, 104, 255, 0.14), transparent 70%); }
+.ac-podium-spot--monthly { background: radial-gradient(50% 55% at 50% 30%, rgba(255, 200, 87, 0.22), transparent 70%), radial-gradient(45% 50% at 20% 60%, rgb(var(--arena-accent-rgb) / 0.14), transparent 70%), radial-gradient(45% 50% at 80% 60%, rgb(var(--arena-accent-rgb) / 0.14), transparent 70%); }
 .ac-champ-ring { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(140deg, rgba(255, 224, 138, 0.9), rgba(232, 163, 23, 0.25) 35%, rgba(255, 224, 138, 0.05) 60%, rgba(255, 200, 87, 0.7)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; padding: 1.5px; }
 .ac-champ-sheen { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
 .ac-champ-sheen::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255, 236, 170, 0.09), transparent); transform: skewX(-12deg); animation: acSheen 7s ease-in-out infinite; }
@@ -887,6 +896,8 @@ button, input, select, textarea { font-family: inherit; }
 @keyframes arena-news-scroll { to { transform:translateX(-50%); } }
 @media(prefers-reduced-motion:reduce) { .arena-ticker-track { animation:none; } .arena-ticker-window { overflow-x:auto; } }
 [data-arena-theme] .fixed.bottom-3,[data-arena-theme] .fixed.bottom-5 { translate:0 calc(-1 * var(--arena-ticker-height,0px)); }
+/* The Powered-by badge floats bottom-right from the desktop breakpoint up, so it also clears the live ticker (it is in-flow below that). */
+@media (min-width: 1024px) { [data-arena-theme] .pb-float { translate: 0 calc(-1 * var(--arena-ticker-height, 0px)); } }
 [data-arena-theme="christmas"] { --color-accent:#E6BD65; }
 [data-arena-theme="christmas"] .arena-backdrop { background:radial-gradient(ellipse at 12% 10%,#5A1021 0,transparent 55%),radial-gradient(ellipse at 85% 85%,#126B4660,transparent 60%),#061d18; }
 [data-arena-theme="christmas"] .ac-panel,[data-arena-theme="christmas"] .ac-kpi { border-color:#E6BD6560; background:linear-gradient(135deg,#083C2Fef,#240c18f5); box-shadow:inset 0 1px #E6BD6530,0 8px 24px #0004; }

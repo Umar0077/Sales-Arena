@@ -69,7 +69,7 @@ export function WeeklyTopCelebration({ event, motion }: { event: CelebrationEven
             style={{
               background: isChristmas
                 ? "radial-gradient(circle, rgba(216,175,88,0.42) 0%, rgba(166,31,50,0.28) 48%, transparent 72%)"
-                : "radial-gradient(circle, rgba(255,217,120,0.42) 0%, rgba(117,104,255,0.24) 48%, transparent 72%)",
+                : "radial-gradient(circle, rgba(255,217,120,0.42) 0%, rgb(var(--arena-accent-rgb)/0.24) 48%, transparent 72%)",
             }}
             aria-hidden
           />

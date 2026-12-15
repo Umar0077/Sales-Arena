@@ -5,7 +5,7 @@ test.describe("Sales Arena routes", () => {
   test("Live Arena at / shows KPIs, feeds and the right-side leaderboard", async ({ page }) => {
     await open(page, "/");
     await expect(page).toHaveTitle(/FE Sales Arena|SALES ARENA/i);
-    await expect(page.getByText("LIVE ARENA", { exact: true })).toBeVisible();
+    await expect(page.locator("header").first().getByText("LIVE ARENA", { exact: true })).toBeVisible();
     await expect(page.getByText("APPROVED SALES").first()).toBeVisible();
     await expect(page.getByText("LATEST SALES")).toBeVisible();
     const board = page.getByRole("region", { name: "Leaderboard" });

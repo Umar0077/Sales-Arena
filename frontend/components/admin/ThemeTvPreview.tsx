@@ -225,7 +225,7 @@ export function ThemeTvPreview({
       {/* Screen Mode Selector + Local Mascot Action Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div
-          className="inline-flex flex-wrap gap-1 rounded-xl border border-white/10 bg-[#070B16]/80 p-1"
+          className="inline-flex flex-wrap gap-1 rounded-xl border border-white/10 bg-background/80 p-1"
           role="tablist"
           aria-label="Preview Arena screen"
         >
@@ -285,7 +285,7 @@ export function ThemeTvPreview({
         data-preview-stage="true"
         data-testid="theme-tv-monitor"
         style={{ transform: "translateZ(0)" }}
-        className="relative aspect-video w-full overflow-hidden rounded-2xl border-2 border-white/15 bg-[#050814] shadow-[0_24px_70px_-15px_rgba(0,0,0,0.85)] [container-type:size]"
+        className="relative aspect-video w-full overflow-hidden rounded-2xl border-2 border-white/15 bg-background shadow-[0_24px_70px_-15px_rgba(0,0,0,0.85)] [container-type:size]"
       >
         <ArenaThemeScope
           theme={theme}

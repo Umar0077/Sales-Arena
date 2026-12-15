@@ -298,7 +298,7 @@ export function ProgramsTab({ kind, audience = "senior" }: { kind: Kind; audienc
                       {p.audience === "all" ? (
                         <span className="rounded-full border border-amber-400/30 px-2 py-0.5 text-[11px] text-amber-200" data-testid="program-audience" title="Created before Senior / Junior designations: every agent can earn it until the Owner's eligibility review moves it to Senior-only.">all agents</span>
                       ) : (
-                        <span className={cn("rounded-full border px-2 py-0.5 text-[11px]", p.audience === "senior" ? "border-secondary/30 text-secondary" : "border-[#A855F7]/40 text-[#C9A3FF]")} data-testid="program-audience">{p.audience === "senior" ? "Senior only" : "Junior only"}</span>
+                        <span className={cn("rounded-full border px-2 py-0.5 text-[11px]", p.audience === "senior" ? "border-secondary/30 text-secondary" : "border-primary/40 text-[#FFE2A0]")} data-testid="program-audience">{p.audience === "senior" ? "Senior only" : "Junior only"}</span>
                       )}
                       {p.rewardType === "cash" && p.tierPolicy === "additive" ? <span className="rounded-full border border-amber-400/30 px-2 py-0.5 text-[11px] text-amber-200">additive</span> : p.rewardType === "cash" && <span className="rounded-full border border-white/10 px-2 py-0.5 text-[11px] text-text-muted" title="Only the highest tier reached in this group counts">highest tier · {p.rewardGroup}</span>}
                       {p.tierPolicy === "additive" && !p.stackable && <span className="rounded-full border border-white/10 px-2 py-0.5 text-[11px] text-text-muted">non-stackable</span>}
@@ -318,12 +318,12 @@ export function ProgramsTab({ kind, audience = "senior" }: { kind: Kind; audienc
                     {p.status !== "archived" && (
                       <>
                         <label className="flex items-center gap-2 text-xs text-text-secondary">
-                          <input type="checkbox" className="h-4 w-4 accent-[#7568FF]" checked={p.enabled} disabled={busy === p.id} data-testid="program-active"
+                          <input type="checkbox" className="h-4 w-4 accent-primary" checked={p.enabled} disabled={busy === p.id} data-testid="program-active"
                             onChange={(e) => void patch(p, { enabled: e.target.checked }, e.target.checked ? `"${p.name}" is active: sales from now on count.` : `"${p.name}" paused. Earned awards are kept.`)} />
                           Active
                         </label>
                         <label className="flex items-center gap-2 text-xs text-text-secondary">
-                          <input type="checkbox" className="h-4 w-4 accent-[#7568FF]" checked={p.showOnArena} disabled={busy === p.id} data-testid="program-visible"
+                          <input type="checkbox" className="h-4 w-4 accent-primary" checked={p.showOnArena} disabled={busy === p.id} data-testid="program-visible"
                             onChange={(e) => void patch(p, { showOnArena: e.target.checked }, e.target.checked ? `"${p.name}" is shown on the Live Arena.` : `"${p.name}" is hidden on the Live Arena (still earning if active).`)} />
                           On arena
                         </label>
@@ -435,7 +435,7 @@ function ProgramEditorForm({ kind, audience, program, currency, onCancel, onSave
         <label className="space-y-1.5">
           <span className={label}>Reward type</span>
           <select className={inputClass} value={d.rewardType} onChange={(e) => set({ rewardType: e.target.value as RewardType })} data-testid="pe-type">
-            {REWARD_TYPES.map((t) => <option key={t.id} value={t.id} className="bg-[#0D1426]">{t.label}</option>)}
+            {REWARD_TYPES.map((t) => <option key={t.id} value={t.id} className="bg-elevated">{t.label}</option>)}
           </select>
         </label>
         {cash ? (
@@ -466,9 +466,9 @@ function ProgramEditorForm({ kind, audience, program, currency, onCancel, onSave
         <label className="space-y-1.5">
           <span className={label}>Eligible</span>
           <select className={inputClass} value={d.scopeType} onChange={(e) => set({ scopeType: e.target.value as Draft["scopeType"] })}>
-            <option value="all" className="bg-[#0D1426]">All agents</option>
-            <option value="agents" className="bg-[#0D1426]">Selected agents (user codes)</option>
-            <option value="campaign" className="bg-[#0D1426]">Selected campaigns (IDs)</option>
+            <option value="all" className="bg-elevated">All agents</option>
+            <option value="agents" className="bg-elevated">Selected agents (user codes)</option>
+            <option value="campaign" className="bg-elevated">Selected campaigns (IDs)</option>
           </select>
         </label>
         {d.scopeType !== "all" && (
@@ -497,16 +497,16 @@ function ProgramEditorForm({ kind, audience, program, currency, onCancel, onSave
       </div>
       <div className="mt-4 grid gap-3 md:grid-cols-3">
         <label className="flex items-start gap-2 text-sm text-text-secondary">
-          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#7568FF]" checked={d.enabled} onChange={(e) => set({ enabled: e.target.checked })} data-testid="pe-active" />
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={d.enabled} onChange={(e) => set({ enabled: e.target.checked })} data-testid="pe-active" />
           <span><b className="text-white">Program Active</b><br />New awards can be earned (sales validated from now on).</span>
         </label>
         <label className="flex items-start gap-2 text-sm text-text-secondary">
-          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#7568FF]" checked={d.showOnArena} onChange={(e) => set({ showOnArena: e.target.checked })} />
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={d.showOnArena} onChange={(e) => set({ showOnArena: e.target.checked })} />
           <span><b className="text-white">Show on Live Arena</b><br />Announce awards publicly (popup + cards).</span>
         </label>
         {cash && d.tierPolicy === "additive" && (
           <label className="flex items-start gap-2 text-sm text-text-secondary">
-            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#7568FF]" checked={d.stackable} onChange={(e) => set({ stackable: e.target.checked })} />
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={d.stackable} onChange={(e) => set({ stackable: e.target.checked })} />
             <span><b className="text-white">Stackable</b><br />Off: not given if the agent already has another {KIND_LABEL[kind].title.toLowerCase()} award this period.</span>
           </label>
         )}
@@ -516,8 +516,8 @@ function ProgramEditorForm({ kind, audience, program, currency, onCancel, onSave
           <label className="space-y-1.5 md:col-span-2">
             <span className={label}>How tiers combine</span>
             <select className={inputClass} value={d.tierPolicy} onChange={(e) => set({ tierPolicy: e.target.value as Draft["tierPolicy"] })} data-testid="pe-tier-policy">
-              <option value="highest_tier" className="bg-[#0D1426]">Highest tier only: replaces lower tiers in the same group (recommended)</option>
-              <option value="additive" className="bg-[#0D1426]">Additive: pays in addition to other tiers (independent incentive)</option>
+              <option value="highest_tier" className="bg-elevated">Highest tier only: replaces lower tiers in the same group (recommended)</option>
+              <option value="additive" className="bg-elevated">Additive: pays in addition to other tiers (independent incentive)</option>
             </select>
             <span className="block text-xs text-text-muted">
               {d.tierPolicy === "highest_tier"
@@ -542,7 +542,7 @@ function ProgramEditorForm({ kind, audience, program, currency, onCancel, onSave
         </div>
       )}
 
-      <div className="mt-4 rounded-xl border border-white/10 bg-[#0A0F22] p-4 text-center" data-testid="pe-preview">
+      <div className="mt-4 rounded-xl border border-white/10 bg-background p-4 text-center" data-testid="pe-preview">
         <p className="text-[11px] font-bold tracking-[0.25em] text-gold">AWARD PREVIEW</p>
         <p className="mt-1 font-heading text-xl font-extrabold text-white">{d.headline || `${word} BONUS UNLOCKED!`}</p>
         <p className="text-sm font-semibold text-secondary">Agent name</p>

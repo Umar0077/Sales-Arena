@@ -62,7 +62,7 @@ export default function RewardProgramsPage() {
                 aria-selected={audience === a}
                 onClick={() => setAudience(a)}
                 data-testid={`audience-${a}`}
-                className={cn("rounded-lg px-4 py-2 text-sm font-semibold transition-colors", audience === a ? (a === "senior" ? "bg-secondary/20 text-secondary" : "bg-[#A855F7]/20 text-[#C9A3FF]") : "text-text-secondary hover:text-white")}
+                className={cn("rounded-lg px-4 py-2 text-sm font-semibold transition-colors", audience === a ? (a === "senior" ? "bg-secondary/20 text-secondary" : "bg-primary/20 text-[#FFE2A0]") : "text-text-secondary hover:text-white")}
               >
                 {a === "senior" ? "Senior Bonuses" : "Junior Bonuses"}
               </button>

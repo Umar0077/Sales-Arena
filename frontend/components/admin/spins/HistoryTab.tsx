@@ -332,7 +332,7 @@ export function HistoryTab({ initialUserCode = "" }: { initialUserCode?: string 
                 <tr key={r.userCode}>
                   <td className={td}>
                     {r.expirableCredits > 0 && (
-                      <input type="checkbox" checked={selectedExpire.has(r.userCode)} onChange={() => toggleExpire(r.userCode)} className="h-4 w-4 accent-[#7568FF]" aria-label={`Expire ${r.name}`} />
+                      <input type="checkbox" checked={selectedExpire.has(r.userCode)} onChange={() => toggleExpire(r.userCode)} className="h-4 w-4 accent-primary" aria-label={`Expire ${r.name}`} />
                     )}
                   </td>
                   <td className={td}>

@@ -63,7 +63,7 @@ export function ArenaModeSelector() {
               {active && (
                 <motion.span
                   layoutId="arena-mode-pill"
-                  className="absolute inset-0 rounded-lg bg-gradient-to-r from-primary to-[#8B5CFF] shadow-[0_0_18px_-4px_rgba(117,104,255,0.9)]"
+                  className="absolute inset-0 rounded-lg bg-gradient-to-r from-primary to-secondary shadow-[0_0_18px_-4px_rgb(var(--arena-accent-rgb)/0.9)]"
                   transition={{ type: "spring", stiffness: 420, damping: 34 }}
                 />
               )}

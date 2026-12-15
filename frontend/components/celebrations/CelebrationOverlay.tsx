@@ -239,7 +239,7 @@ export function CelebrationOverlay({ previewEvent }: { previewEvent?: import("@/
                   ? "0 24px 60px -15px rgba(0, 0, 0, 0.85)"
                   : isChristmas
                   ? "0 0 95px -12px rgba(216, 175, 88, 0.55), 0 0 50px -10px rgba(166, 31, 50, 0.5), inset 0 1px 0 rgba(255, 248, 238, 0.25)"
-                  : "0 0 90px -12px rgba(255, 200, 87, 0.45), 0 0 45px -10px rgba(117, 104, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12)",
+                  : "0 0 90px -12px rgba(255, 200, 87, 0.45), 0 0 45px -10px rgb(var(--arena-accent-rgb) / 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12)",
               }}
             >
               {/* Top golden edge highlight */}
@@ -314,7 +314,7 @@ export function CelebrationOverlay({ previewEvent }: { previewEvent?: import("@/
                   className="sale-celeb-emoji relative z-10 mx-auto h-[clamp(160px,27vh,300px)] w-auto max-w-[min(80vw,340px)] object-contain drop-shadow-[0_18px_32px_rgba(0,0,0,0.75)]"
                   fallback={
                     <div
-                      className="relative z-10 mx-auto my-3 flex h-28 w-28 items-center justify-center rounded-3xl border border-[#FFC857]/55 bg-gradient-to-br from-[#FFC857]/30 to-[#7568FF]/15 text-[#FFC857] shadow-[0_0_45px_-8px_rgba(255,200,87,0.55)]"
+                      className="relative z-10 mx-auto my-3 flex h-28 w-28 items-center justify-center rounded-3xl border border-[#FFC857]/55 bg-gradient-to-br from-[#FFC857]/30 to-[rgb(var(--arena-accent-rgb)/0.15)] text-[#FFC857] shadow-[0_0_45px_-8px_rgba(255,200,87,0.55)]"
                       data-testid="sale-celebration-fallback"
                     >
                       <CheckCircle2 className="h-14 w-14 drop-shadow-[0_0_14px_rgba(255,200,87,0.65)]" />
@@ -416,7 +416,7 @@ export function CelebrationOverlay({ previewEvent }: { previewEvent?: import("@/
               className={`relative overflow-hidden rounded-2xl border p-6 shadow-2xl ${
                 isFullScreen
                   ? "w-full max-w-2xl bg-[#0D1426] border-[#FFC857]/40 glow-gold text-center py-10"
-                  : "bg-[#0D1426]/95 border-[#7568FF]/30 glow-primary backdrop-blur-xl"
+                  : "bg-elevated/95 border-primary/30 glow-primary backdrop-blur-xl"
               }`}
               style={{
                 borderColor: meta.color,

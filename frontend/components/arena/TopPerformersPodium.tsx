@@ -7,13 +7,21 @@ import type { CloserRow } from "@/shared/sales/leads";
 import { formatSalesCount } from "@/shared/sales/weighting";
 import { useSettingsStore } from "@/frontend/stores/settings-store";
 import { cn } from "@/shared/utils";
+import { useArenaTheme } from "@/frontend/theme/arena-theme";
 import { EarnedBonus } from "@/frontend/components/arena/EarnedBonus";
 
-const PLACES = [
+const LEGACY_PLACES = [
   { label: "1ST", name: "Gold", icon: Crown, color: "#FFC857", ring: "rgba(255,200,87,0.6)", glow: "rgba(255,200,87,0.35)", grad: "linear-gradient(135deg, #FFE08A, #E8A317)", tint: "rgba(255,200,87,0.13)" },
   { label: "2ND", name: "Silver", icon: Trophy, color: "#D7DEEA", ring: "rgba(215,222,234,0.45)", glow: "rgba(215,222,234,0.2)", grad: "linear-gradient(135deg, #F1F4FA, #9AA4B6)", tint: "rgba(215,222,234,0.08)" },
   { label: "3RD", name: "Bronze", icon: Medal, color: "#E0915A", ring: "rgba(224,145,90,0.5)", glow: "rgba(224,145,90,0.25)", grad: "linear-gradient(135deg, #F2B27D, #B4652E)", tint: "rgba(224,145,90,0.1)" },
 ];
+/** Midnight Royal finishes: polished gold, brushed silver, burnished bronze. */
+const ROYAL_PLACES = [
+  { label: "1ST", name: "Gold", icon: Crown, color: "#F6D98B", ring: "rgba(246,217,139,0.65)", glow: "rgba(212,175,55,0.38)", grad: "linear-gradient(145deg, #FFF0C7 0%, #F6D98B 28%, #D4AF37 62%, #9A7420 100%)", tint: "rgba(212,175,55,0.15)" },
+  { label: "2ND", name: "Silver", icon: Trophy, color: "#DCE6F2", ring: "rgba(220,230,242,0.5)", glow: "rgba(168,192,216,0.26)", grad: "linear-gradient(145deg, #FFFFFF 0%, #DCE6F2 30%, #A8C0D8 65%, #6F86A0 100%)", tint: "rgba(168,192,216,0.10)" },
+  { label: "3RD", name: "Bronze", icon: Medal, color: "#E3A56B", ring: "rgba(227,165,107,0.55)", glow: "rgba(184,115,51,0.30)", grad: "linear-gradient(145deg, #F6C593 0%, #E3A56B 30%, #B87333 65%, #7A4A1F 100%)", tint: "rgba(184,115,51,0.11)" },
+];
+
 
 type Tier = "daily" | "weekly" | "monthly";
 const LEADER_WORD: Record<Tier, string> = { daily: "WEEK LEADER", weekly: "WEEKLY CHAMPION", monthly: "MONTHLY CHAMPION" };
@@ -40,6 +48,8 @@ export const TopPerformersPodium = memo(function TopPerformersPodium({
   tier?: Tier;
 }) {
   const animate = useSettingsStore((s) => s.leaderboardAnimations);
+  const { isChristmas } = useArenaTheme();
+  const PLACES = isChristmas ? LEGACY_PLACES : ROYAL_PLACES;
   const top = rows.slice(0, 3);
   const n = top.length;
   const monthly = tier === "monthly";
@@ -62,10 +72,11 @@ export const TopPerformersPodium = memo(function TopPerformersPodium({
       aria-label={title}
       data-testid={testId}
       data-count={n}
+      data-royal={isChristmas ? undefined : "true"}
       className={cn(
         "relative overflow-hidden rounded-3xl border bg-gradient-to-b p-5 lg:px-6",
         compact ? "lg:py-4" : "lg:py-5",
-        monthly ? "border-gold/30 from-[#1C1438]/95 via-[#120F2C]/95 to-[#0A0F20]/95 shadow-[0_40px_90px_-50px_rgba(255,200,87,0.55)]" : "border-gold/20 from-[#16123A]/90 to-[#0B1122]/90",
+        monthly ? "border-gold/30 from-[#213852]/95 via-[#14263C]/95 to-[#0A1524]/95 shadow-[0_40px_90px_-50px_rgba(255,200,87,0.55)]" : "border-gold/20 from-[#192C44]/90 to-[#0A1524]/90",
       )}
     >
       <div className={cn("ac-podium-spot", monthly && "ac-podium-spot--monthly")} aria-hidden />
@@ -129,7 +140,7 @@ export const TopPerformersPodium = memo(function TopPerformersPodium({
                   )}
                   style={{
                     borderColor: champ ? "transparent" : p.ring,
-                    background: `radial-gradient(90% 70% at 50% 0%, ${p.tint}, transparent 70%), linear-gradient(180deg, rgba(22,26,52,0.92), rgba(10,14,30,0.94))`,
+                    background: `radial-gradient(90% 70% at 50% 0%, ${p.tint}, transparent 70%), ${isChristmas ? "linear-gradient(180deg, rgba(22,26,52,0.92), rgba(10,14,30,0.94))" : "linear-gradient(180deg, rgba(33,56,82,0.96), rgba(15,29,49,0.97))"}`,
                     boxShadow: champ ? `0 0 ${monthly ? 80 : 56}px -16px ${p.glow}` : `0 20px 40px -30px ${p.glow}`,
                   }}
                 >
@@ -143,7 +154,7 @@ export const TopPerformersPodium = memo(function TopPerformersPodium({
                     </motion.div>
                     <div
                       className={cn("grid place-items-center rounded-2xl font-heading font-extrabold", champ && !compact ? "h-14 w-14 text-2xl" : "h-12 w-12 text-xl")}
-                      style={{ background: p.grad, color: "#1A1206", boxShadow: `0 0 22px ${p.glow}` }}
+                      style={{ background: p.grad, color: "#1A1206", boxShadow: isChristmas ? `0 0 22px ${p.glow}` : `inset 0 1px 0 rgba(255,255,255,0.6), inset 0 -3px 0 rgba(0,0,0,0.22), 0 6px 14px -4px ${p.glow}` }}
                     >
                       {idx + 1}
                     </div>
@@ -197,6 +208,12 @@ export const TopPerformersPodium = memo(function TopPerformersPodium({
                       <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.min(100, rate)}%`, background: p.grad }} />
                     </div>
                   </div>
+                  {!isChristmas && (
+                    <span className="mr-pedestal" data-place={idx + 1} style={{ ["--ped-grad" as string]: p.grad, ["--ped-h" as string]: champ ? "46px" : idx === 1 ? "34px" : "26px" }} aria-hidden>
+                      <span className="mr-pedestal__top" />
+                      <span className="mr-pedestal__num">{idx + 1}</span>
+                    </span>
+                  )}
                 </motion.li>
               );
             })}

@@ -36,9 +36,9 @@ export const EMBLEM_ART: Readonly<Record<Exclude<CelebrationTheme, "crest">, { s
 
 /** Theme light: Sigma warm gold, Panthers electric cyan / violet, other teams their own colours. */
 const PALETTE: Record<CelebrationTheme, { a: string; b: string; text: string }> = {
-  lion: { a: "#F5C451", b: "#7568FF", text: "linear-gradient(180deg,#FFF7DA 0%,#FFE08F 50%,#E9B04A 100%)" },
-  panther: { a: "#27D5FF", b: "#8B5CFF", text: "linear-gradient(180deg,#FFFFFF 0%,#D6F7FF 50%,#A99BFF 100%)" },
-  crest: { a: "#7568FF", b: "#27D5FF", text: "linear-gradient(180deg,#FFFFFF 0%,#ECE9FF 60%,#BDB6FF 100%)" },
+  lion: { a: "#F5C451", b: "#B88924", text: "linear-gradient(180deg,#FFF7DA 0%,#FFE08F 50%,#E9B04A 100%)" },
+  panther: { a: "#27D5FF", b: "#5B9BD5", text: "linear-gradient(180deg,#FFFFFF 0%,#D6F7FF 50%,#A8C0D8 100%)" },
+  crest: { a: "#5B9BD5", b: "#A8C0D8", text: "linear-gradient(180deg,#FFFFFF 0%,#E3EEF9 60%,#A8C0D8 100%)" },
 };
 
 const initials = (name: string) => {
@@ -479,9 +479,9 @@ export function CelebrationPortal({ children, onExitComplete }: { children: Reac
 export function previewItem(kind: "lion" | "panther" | "crest"): TeamCelebrationItem {
   const team =
     kind === "lion"
-      ? { id: "preview-sigma", slug: "sigma", name: "Team Sigma", logoUrl: "/teams/team-sigma.webp", color: "#F5C451", accentSecondary: "#7568FF" }
+      ? { id: "preview-sigma", slug: "sigma", name: "Team Sigma", logoUrl: "/teams/team-sigma.webp", color: "#F5C451", accentSecondary: "#B88924" }
       : kind === "panther"
-        ? { id: "preview-panthers", slug: "panthers", name: "Team Panthers", logoUrl: "/teams/team-panthers.webp", color: "#27D5FF", accentSecondary: "#8B5CFF" }
+        ? { id: "preview-panthers", slug: "panthers", name: "Team Panthers", logoUrl: "/teams/team-panthers.webp", color: "#27D5FF", accentSecondary: "#5B9BD5" }
         : { id: "preview-generic", slug: "preview-generic", name: "Team Nova", logoUrl: null, color: "#36E0B5", accentSecondary: "#27D5FF" };
   const now = new Date().toISOString();
   return {

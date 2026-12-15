@@ -68,7 +68,7 @@ export const ArenaLiveActivity = memo(function ArenaLiveActivity({
         </span>
       </div>
 
-      <div className="space-y-2.5 overflow-y-auto max-h-[420px] pr-1">
+      <div className="space-y-2.5 overflow-y-auto max-h-[420px] pr-1" tabIndex={0} role="region" aria-label="Live activity">
         {displayEvents.length === 0 && (
           <div className="ac-empty">
             <span className="ac-empty__icon">

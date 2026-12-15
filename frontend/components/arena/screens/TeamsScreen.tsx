@@ -2,7 +2,7 @@
 import { TeamTargetProgress } from "@/frontend/components/arena/teams/TeamTargetProgress";
 
 import { useArenaTheme } from "@/frontend/theme/arena-theme";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { Crown, Send, BadgeCheck, Percent, Users, Trophy, ShieldAlert, TrendingUp, TrendingDown, Radio } from "lucide-react";
 import { useReducedMotion } from "@/frontend/performance/reduced-motion";
@@ -20,18 +20,41 @@ const PERIODS: Array<{ id: TeamPeriod; label: string }> = [
   { id: "month", label: "This Month" },
 ];
 /** Placement colours (the arena's gold / silver / bronze). */
-const MEDAL = {
+const LEGACY_MEDAL = {
   1: { color: "#F5C451", soft: "rgba(245,196,81,0.18)", glow: "rgba(245,196,81,0.55)", label: "1ST", word: "FIRST PLACE" },
   2: { color: "#C9D1E0", soft: "rgba(201,209,224,0.14)", glow: "rgba(201,209,224,0.38)", label: "2ND", word: "SECOND PLACE" },
   3: { color: "#D08A4F", soft: "rgba(208,138,79,0.14)", glow: "rgba(208,138,79,0.36)", label: "3RD", word: "THIRD PLACE" },
 } as const;
-const medal = (rank: number) => MEDAL[rank as 1 | 2 | 3] ?? null;
+/** Midnight Royal finishes (normal theme): polished gold, brushed silver, burnished bronze. */
+const ROYAL_MEDAL = {
+  1: { color: "#F6D98B", soft: "rgba(212,175,55,0.20)", glow: "rgba(212,175,55,0.55)", label: "1ST", word: "FIRST PLACE" },
+  2: { color: "#DCE6F2", soft: "rgba(168,192,216,0.15)", glow: "rgba(168,192,216,0.38)", label: "2ND", word: "SECOND PLACE" },
+  3: { color: "#E3A56B", soft: "rgba(184,115,51,0.16)", glow: "rgba(184,115,51,0.38)", label: "3RD", word: "THIRD PLACE" },
+} as const;
+type MedalTable = typeof LEGACY_MEDAL | typeof ROYAL_MEDAL;
+const MedalCtx = createContext<MedalTable>(LEGACY_MEDAL);
+/** Placement finishes for the active arena theme (Christmas keeps its original colours). */
+function useMedals() {
+  const MEDAL = useContext(MedalCtx);
+  return { MEDAL, medal: (rank: number) => MEDAL[rank as 1 | 2 | 3] ?? null };
+}
 /** How far forward each placement sits: the leader is lifted and in front, 2nd and 3rd step back. */
 const DEPTH: Record<number, { lift: number; scale: number; z: number; shadow: string }> = {
   1: { lift: -8, scale: 1, z: 30, shadow: "0 30px 60px -28px rgba(0,0,0,0.9)" },
   2: { lift: 0, scale: 0.975, z: 20, shadow: "0 22px 44px -26px rgba(0,0,0,0.85)" },
   3: { lift: 4, scale: 0.955, z: 10, shadow: "0 16px 34px -24px rgba(0,0,0,0.8)" },
 };
+/** Hue of a #RRGGBB colour in degrees (0 when grey / invalid). */
+function hueOf(hex: string): number {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return 0;
+  const n = parseInt(m[1], 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+  if (!d) return 0;
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+}
+const royalTeamColor = (slug: string | null, color: string) => slug === "sigma" ? "#E8C468" : slug === "panthers" ? "#6FA8DC" : (() => { const h = hueOf(color); return h >= 245 && h <= 335 ? "#6FA8DC" : color; })();
 const PERIOD_KEY = "sales-arena:teams-period";
 
 const initials = (name: string) => {
@@ -71,6 +94,7 @@ function TeamLogo({ team, size, className, glow, fluid }: { team: Pick<RankedTea
  * stops for reduced motion and Lite mode (the parent omits the `teams-motion` class).
  */
 function CrestPlate({ team, size, rank }: { team: RankedTeam; size: string; rank: number }) {
+  const { MEDAL, medal } = useMedals();
   const m = medal(rank);
   return (
     <div className="teams-crest relative shrink-0" style={{ width: size, height: size }} aria-hidden={false}>
@@ -137,6 +161,16 @@ function useFreshSales(data: TeamStandings | null) {
 }
 
 export function TeamsScreen() {
+  const { isChristmas } = useArenaTheme();
+  return (
+    <MedalCtx.Provider value={isChristmas ? LEGACY_MEDAL : ROYAL_MEDAL}>
+      <TeamsScreenInner />
+    </MedalCtx.Provider>
+  );
+}
+
+function TeamsScreenInner() {
+  const { MEDAL } = useMedals();
   const [period, setPeriod] = useState<TeamPeriod>(() => {
     try {
       const v = sessionStorage.getItem(PERIOD_KEY);
@@ -156,10 +190,18 @@ export function TeamsScreen() {
   const { data: sourceData, status } = useTeamStandings(period);
   const { isChristmas } = useArenaTheme();
   const holidayColor = (slug: string | null) => slug === "panthers" ? "#B91C1C" : "#126B46";
-  const data = useMemo(() => isChristmas && sourceData ? { ...sourceData,
-    teams: sourceData.teams.map(t => ({...t, color: holidayColor(t.slug), accentSecondary: "#E6BD65"})),
-    top: sourceData.top.map(p => ({...p, teamColor: holidayColor(p.teamSlug)})),
-  } : sourceData, [isChristmas, sourceData]);
+  const data = useMemo(() => {
+    if (!sourceData) return sourceData;
+    if (isChristmas) return { ...sourceData,
+      teams: sourceData.teams.map(t => ({...t, color: holidayColor(t.slug), accentSecondary: "#E6BD65"})),
+      top: sourceData.top.map(p => ({...p, teamColor: holidayColor(p.teamSlug)})),
+    };
+    // Midnight Royal: violet team colours become royal blue / champagne gold (display only; stored colours are untouched).
+    return { ...sourceData,
+      teams: sourceData.teams.map(t => ({...t, color: royalTeamColor(t.slug, t.color)})),
+      top: sourceData.top.map(p => ({...p, teamColor: royalTeamColor(p.teamSlug, p.teamColor)})),
+    };
+  }, [isChristmas, sourceData]);
   const reducedSystem = useReducedMotion();
   const quality = useSettingsStore((s) => s.quality);
   const animate = !reducedSystem && quality !== "performance";
@@ -170,7 +212,7 @@ export function TeamsScreen() {
   const totalValidated = data?.teams.reduce((s, t) => addCredits(s, t.rawValidated ?? t.validated), 0) ?? 0;
 
   return (
-    <div className={cn("mx-auto flex w-full max-w-[1880px] flex-1 flex-col gap-4 px-3 pt-3 sm:px-5 lg:gap-5", animate && "teams-motion")} data-testid="teams-screen">
+    <div className={cn("mx-auto flex w-full max-w-[1880px] flex-1 flex-col gap-4 px-3 pt-3 sm:px-5 lg:gap-5", animate && "teams-motion", !isChristmas && "mr-teams")} data-testid="teams-screen">
       {/* Broadcast header */}
       <header className="relative flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
@@ -221,7 +263,7 @@ export function TeamsScreen() {
                 onClick={() => choose(p.id)}
                 className={cn(
                   "rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary min-[1800px]:px-4 min-[1800px]:py-2 min-[1800px]:text-base",
-                  period === p.id ? (isChristmas ? "bg-gradient-to-r from-[#126B46] to-[#083C2F] text-white shadow-[0_0_18px_-4px_#E6BD65]" : "bg-gradient-to-r from-primary to-[#8B5CFF] text-white shadow-[0_0_18px_-4px_rgba(117,104,255,0.9)]") : "text-text-secondary hover:text-white",
+                  period === p.id ? (isChristmas ? "bg-gradient-to-r from-[#126B46] to-[#083C2F] text-white shadow-[0_0_18px_-4px_#E6BD65]" : "bg-gradient-to-r from-primary to-secondary text-white shadow-[0_0_18px_-4px_rgb(var(--arena-accent-rgb)/0.9)]") : "text-text-secondary hover:text-white",
                 )}
               >
                 {p.label}
@@ -359,18 +401,23 @@ function HeadToHeadLayout({ data, fresh, animate }: LayoutProps) {
 }
 
 function VersusEmblem({ a, b, neutral, animate }: { a: RankedTeam; b: RankedTeam; neutral: boolean; animate: boolean }) {
+  const { isChristmas } = useArenaTheme();
   const aSales = teamSales(a);
   const bSales = teamSales(b);
   const total = aSales + bSales;
   const share = total ? Math.round((aSales / total) * 100) : 50;
   return (
     <div className="flex flex-row items-center justify-center gap-4 self-stretch lg:flex-col lg:justify-start lg:pt-16 min-[1800px]:pt-24" data-testid="versus">
-      <div
-        className={cn("teams-vs relative grid h-20 w-20 shrink-0 place-items-center rounded-full min-[1800px]:h-28 min-[1800px]:w-28", animate && "teams-vs-glow")}
-        style={{ background: "radial-gradient(circle at 50% 35%, rgba(255,255,255,0.12), rgba(11,17,34,0.95) 65%)", boxShadow: `0 0 0 1px rgba(245,196,81,0.45), 0 0 34px -6px ${neutral ? "rgba(117,104,255,0.8)" : "rgba(245,196,81,0.7)"}` }}
-      >
-        <span className="bg-gradient-to-b from-[#FFF3CC] to-[#F5C451] bg-clip-text font-heading text-3xl font-extrabold italic text-transparent min-[1800px]:text-5xl">VS</span>
-      </div>
+      {isChristmas ? (
+        <div
+          className={cn("teams-vs relative grid h-20 w-20 shrink-0 place-items-center rounded-full min-[1800px]:h-28 min-[1800px]:w-28", animate && "teams-vs-glow")}
+          style={{ background: "radial-gradient(circle at 50% 35%, rgba(255,255,255,0.12), rgba(11,17,34,0.95) 65%)", boxShadow: `0 0 0 1px rgba(245,196,81,0.45), 0 0 34px -6px ${neutral ? "rgb(var(--arena-accent-rgb)/0.8)" : "rgba(245,196,81,0.7)"}` }}
+        >
+          <span className="bg-gradient-to-b from-[#FFF3CC] to-[#F5C451] bg-clip-text font-heading text-3xl font-extrabold italic text-transparent min-[1800px]:text-5xl">VS</span>
+        </div>
+      ) : (
+        <VsShield neutral={neutral} />
+      )}
       {/* Share of validated sales: a tug-of-war between the two teams. */}
       <div className="w-40 lg:w-24 min-[1800px]:w-32" data-testid="versus-split" data-share={share}>
         <div className="flex h-2.5 overflow-hidden rounded-full bg-white/[0.06]">
@@ -381,6 +428,54 @@ function VersusEmblem({ a, b, neutral, animate }: { a: RankedTeam; b: RankedTeam
           {total ? (neutral ? "All square" : `${share}% of sales`) : "No sales yet"}
         </p>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Midnight Royal championship emblem: layered navy metal, a gold bevelled edge, champagne highlights and a slow
+ * light pass (transform only; stills for reduced motion / Lite mode via the parent's `teams-motion` class).
+ */
+function VsShield({ neutral }: { neutral: boolean }) {
+  const uid = useId().replace(/:/g, "");
+  const edge = `vsEdge${uid}`, metal = `vsMetal${uid}`, face = `vsFace${uid}`, gold = `vsGold${uid}`, sheen = `vsSheen${uid}`, clip = `vsClip${uid}`;
+  const outer = "M60 4 L108 20 V70 C108 104 88 126 60 138 C32 126 12 104 12 70 V20 Z";
+  const inner = "M60 12 L100 25 V69 C100 98 83 118 60 129 C37 118 20 98 20 69 V25 Z";
+  return (
+    <div className="mr-vs relative shrink-0" data-neutral={neutral ? "true" : undefined}>
+      <svg viewBox="0 0 120 142" className="h-[7.2rem] w-24 min-[1800px]:h-44 min-[1800px]:w-36" role="img" aria-label="Versus">
+        <defs>
+          <linearGradient id={edge} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#FFF0C7" /><stop offset="0.3" stopColor="#D4AF37" /><stop offset="0.55" stopColor="#8A6A1C" /><stop offset="0.8" stopColor="#F6D98B" /><stop offset="1" stopColor="#B88924" />
+          </linearGradient>
+          <linearGradient id={metal} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#36506A" /><stop offset="0.45" stopColor="#192C44" /><stop offset="1" stopColor="#0A1524" />
+          </linearGradient>
+          <radialGradient id={face} cx="50%" cy="28%" r="70%">
+            <stop offset="0" stopColor="#2F4D70" stopOpacity="0.9" /><stop offset="1" stopColor="#0E1B2E" stopOpacity="0.2" />
+          </radialGradient>
+          <linearGradient id={gold} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#FFF0C7" /><stop offset="0.5" stopColor="#F6D98B" /><stop offset="1" stopColor="#B88924" />
+          </linearGradient>
+          <linearGradient id={sheen} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#FFE2A0" stopOpacity="0" /><stop offset="0.5" stopColor="#FFF0C7" stopOpacity="0.38" /><stop offset="1" stopColor="#FFE2A0" stopOpacity="0" />
+          </linearGradient>
+          <clipPath id={clip}><path d={inner} /></clipPath>
+        </defs>
+        <ellipse cx="60" cy="136" rx="34" ry="4" fill="#000" opacity="0.5" />
+        <path d={outer} fill={`url(#${edge})`} />
+        <path d={outer} fill="none" stroke="#FFF0C7" strokeOpacity="0.55" strokeWidth="0.8" />
+        <path d={inner} fill={`url(#${metal})`} />
+        <path d={inner} fill={`url(#${face})`} />
+        <path d="M60 12 L100 25 V44 C82 38 68 40 60 46 C52 40 38 38 20 44 V25 Z" fill="#fff" opacity="0.09" />
+        <path d={inner} fill="none" stroke="#D4AF37" strokeOpacity="0.7" strokeWidth="1.2" />
+        <g clipPath={`url(#${clip})`}>
+          <g className="mr-vs-sheen"><rect x="-50" y="0" width="46" height="142" fill={`url(#${sheen})`} transform="skewX(-14)" /></g>
+        </g>
+        <path d="M30 58 H90 M30 98 H90" stroke="#D4AF37" strokeOpacity="0.35" strokeWidth="0.8" />
+        <text x="60" y="88" textAnchor="middle" fontSize="40" fontWeight="900" fontStyle="italic" fill={`url(#${gold})`} stroke="#6B4F0F" strokeWidth="0.8" paintOrder="stroke" style={{ fontFamily: "var(--font-heading), system-ui, sans-serif", filter: "drop-shadow(0 2px 2px rgba(0,0,0,0.6))" }}>VS</text>
+        <g fill="#FFE2A0"><path d="M60 24 l2 4.6 5 .5 -3.8 3.3 1.2 4.9 -4.4-2.6 -4.4 2.6 1.2-4.9 -3.8-3.3 5-.5z" transform="translate(0 -4) scale(1)" opacity="0.9" /></g>
+      </svg>
     </div>
   );
 }
@@ -439,6 +534,7 @@ function TeamCard({
   /** The only active team (no competition shown). */
   spotlight?: boolean;
 }) {
+  const { MEDAL, medal } = useMedals();
   const m = neutral ? null : medal(team.rank);
   const hero = variant === "hero";
   const depth = neutral || variant === "grid" ? { lift: 0, scale: 1, shadow: DEPTH[2].shadow } : hero ? { ...DEPTH[team.rank === 1 ? 1 : 2], ...(HERO_DEPTH[team.rank] ?? HERO_DEPTH[2]) } : (DEPTH[team.rank] ?? DEPTH[3]);
@@ -622,6 +718,7 @@ function TeamTop3({ team, fresh, animate }: { team: RankedTeam; fresh: Set<strin
 }
 
 function MemberRow({ m, team, fresh, animate }: { m: RankedMember; team: RankedTeam; fresh: boolean; animate: boolean }) {
+  const { MEDAL, medal } = useMedals();
   const md = m.validated > 0 ? medal(m.rank) : null;
   const isLeader = team.leaderUserCode === m.userCode;
   return (
@@ -667,7 +764,7 @@ function MemberRow({ m, team, fresh, animate }: { m: RankedMember; team: RankedT
 
 function DesignationChip({ d }: { d: "senior" | "junior" }) {
   return (
-    <span className={cn("rounded px-1.5 py-px text-[10px] font-bold tracking-wider", d === "senior" ? "bg-secondary/15 text-secondary" : "bg-[#A855F7]/15 text-[#C9A3FF]")} data-testid="designation">
+    <span className={cn("rounded px-1.5 py-px text-[10px] font-bold tracking-wider", d === "senior" ? "bg-secondary/15 text-secondary" : "bg-primary/15 text-primary")} data-testid="designation">
       {d === "senior" ? "SR" : "JR"}
     </span>
   );
@@ -675,6 +772,7 @@ function DesignationChip({ d }: { d: "senior" | "junior" }) {
 
 /** Top performers across all teams: a podium-style live summary. */
 function TopPerformers({ top, animate, className, horizontal }: { top: TopPerformer[]; animate: boolean; className?: string; horizontal?: boolean }) {
+  const { MEDAL, medal } = useMedals();
   const [first, ...rest] = top;
   return (
     <section
@@ -683,7 +781,7 @@ function TopPerformers({ top, animate, className, horizontal }: { top: TopPerfor
       data-testid="teams-top3"
       aria-label="Top performers across all teams"
     >
-      <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(90% 55% at 50% 0%, rgba(245,196,81,0.14), transparent 65%), radial-gradient(70% 50% at 100% 100%, rgba(117,104,255,0.12), transparent 70%)" }} />
+      <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(90% 55% at 50% 0%, rgba(245,196,81,0.14), transparent 65%), radial-gradient(70% 50% at 100% 100%, rgb(var(--arena-accent-rgb)/0.12), transparent 70%)" }} />
       <h2 className="relative flex items-center gap-2 text-xs font-bold tracking-[0.24em] text-gold min-[1800px]:text-sm">
         <Trophy className="h-4 w-4" /> TOP PERFORMERS — ALL TEAMS
       </h2>
@@ -715,6 +813,7 @@ function TopPerformers({ top, animate, className, horizontal }: { top: TopPerfor
 }
 
 function Performer({ p, big, animate }: { p: TopPerformer; big?: boolean; animate: boolean }) {
+  const { MEDAL, medal } = useMedals();
   const m = medal(p.rank)!;
   return (
     <motion.li

@@ -15,7 +15,7 @@ export function SafeQuoteStatus() {
 
   const state =
     mode !== "production"
-      ? { key: "demo", label: "DEMO MODE", short: "DEMO", dot: "bg-purple-400", text: "text-purple-300", box: "border-purple-400/30 bg-purple-400/10" }
+      ? { key: "demo", label: "DEMO MODE", short: "DEMO", dot: "bg-primary", text: "text-secondary", box: "border-primary/30 bg-primary/10" }
       : status === "connected"
         ? { key: "live", label: "SAFE QUOTE LIVE", short: "LIVE", dot: "bg-emerald-500", text: "text-emerald-400", box: "border-emerald-400/30 bg-emerald-400/10" }
         : status === "error"

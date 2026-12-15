@@ -13,7 +13,7 @@ export function Section({ title, description, children, actions, className }: {
   className?: string;
 }) {
   return (
-    <section className={cn("rounded-2xl border border-white/[0.07] bg-[#0B1122]/80 p-5 backdrop-blur-xl lg:p-6", className)}>
+    <section className={cn("rounded-2xl border border-white/[0.07] bg-elevated/80 p-5 backdrop-blur-xl lg:p-6", className)}>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-heading text-base font-bold text-white">{title}</h2>
@@ -80,7 +80,7 @@ export function Range({ label, hint, value, min, max, step = 1, onChange, format
           step={step}
           value={value}
           onChange={(e) => onChange(Number(e.target.value))}
-          className="h-2 w-full cursor-pointer accent-[#7568FF]"
+          className="h-2 w-full cursor-pointer accent-primary"
         />
         <span className="w-16 shrink-0 text-right text-sm font-semibold text-white tabular">{format ? format(value) : value}</span>
       </div>
@@ -118,7 +118,7 @@ export function Choice<T extends string>({ label, hint, value, options, onChange
 }
 
 export const inputClass =
-  "w-full rounded-xl border border-white/10 bg-[#070B16]/70 px-3.5 py-2.5 text-sm text-white placeholder:text-text-muted focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary/30";
+  "w-full rounded-xl border border-white/10 bg-background/70 px-3.5 py-2.5 text-sm text-white placeholder:text-text-muted focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary/30";
 
 export function TextField({ label, hint, value, onChange, maxLength, placeholder }: {
   label: string;
@@ -148,7 +148,7 @@ export function SelectField<T extends string>({ label, hint, value, options, onC
     <Field label={label} hint={hint} htmlFor={id}>
       <select id={id} value={value} onChange={(e) => onChange(e.target.value as T)} className={inputClass}>
         {options.map((o) => (
-          <option key={o.value} value={o.value} className="bg-[#0D1426]">{o.label}</option>
+          <option key={o.value} value={o.value} className="bg-elevated">{o.label}</option>
         ))}
       </select>
     </Field>
@@ -160,7 +160,7 @@ export function PrimaryButton({ children, className, ...rest }: React.ButtonHTML
     <button
       {...rest}
       className={cn(
-        "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/25 transition-all hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none",
+        "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40 disabled:pointer-events-none",
         className,
       )}
     >

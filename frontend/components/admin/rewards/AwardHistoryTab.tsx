@@ -178,7 +178,7 @@ export function AwardHistoryTab() {
                   value=""
                   disabled={busy === a.id}
                   onChange={(e) => e.target.value && void change(a, e.target.value as Status)}
-                  className="rounded-lg border border-white/10 bg-[#070B16] px-2 py-1 text-xs text-white"
+                  className="rounded-lg border border-white/10 bg-background px-2 py-1 text-xs text-white"
                 >
                   <option value="">Change…</option>
                   {NEXT[a.status].map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}

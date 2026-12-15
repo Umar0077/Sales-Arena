@@ -144,7 +144,7 @@ export function PendingSpinsPanel() {
                   disabled={claimingCode !== null}
                   onClick={() => void launchSpin(item)}
                   data-testid={`pending-spin-cta-${item.user_code}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#FFC857] to-[#FF8A47] px-2.5 py-1.5 text-xs font-extrabold text-[#1A1206] shadow transition-transform hover:scale-[1.03] active:scale-[0.98] disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[image:linear-gradient(90deg,var(--arena-cta-a),var(--arena-cta-b2))] px-2.5 py-1.5 text-xs font-extrabold text-[#1A1206] shadow transition-transform hover:scale-[1.03] active:scale-[0.98] disabled:opacity-60"
                 >
                   <Disc3 className="h-3.5 w-3.5" />
                   {claimingCode === item.user_code ? "STARTING…" : "SPIN NOW"}

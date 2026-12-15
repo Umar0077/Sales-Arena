@@ -1,5 +1,6 @@
 "use client";
 
+import { useArenaTheme } from "@/frontend/theme/arena-theme";
 import { useEffect, useMemo, useRef } from "react";
 import type { Reward } from "@/shared/types";
 import { type SpinPlan, rotationAt, speedAt, phaseAt, segmentSize, landedSegment, normalizeRotation, TAU } from "@/frontend/features/spins/wheel-math";
@@ -20,6 +21,7 @@ interface Props {
 
 /** Canvas 2D version of the wheel for devices without WebGL. Same face artwork and timing. */
 export function Wheel2DFallback({ rewards, look, activeSpinPlan, currentRotationRef, onSpinComplete, onPhaseChange, phase, winnerIndex }: Props) {
+  const { isChristmas: xmas } = useArenaTheme();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const spinStart = useRef<number | null>(null);
   const lastPhase = useRef("idle");
@@ -98,7 +100,7 @@ export function Wheel2DFallback({ rewards, look, activeSpinPlan, currentRotation
 
       // Halo
       const halo = ctx.createRadialGradient(cx, cy, radius * 0.6, cx, cy, radius * 1.5);
-      halo.addColorStop(0, "rgba(139,92,255,0.35)");
+      halo.addColorStop(0, xmas ? "rgba(139,92,255,0.35)" : "rgba(212,175,55,0.32)");
       halo.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = halo;
       ctx.fillRect(0, 0, w, h);
@@ -175,7 +177,7 @@ export function Wheel2DFallback({ rewards, look, activeSpinPlan, currentRotation
     };
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
-  }, [activeSpinPlan, art, currentRotationRef, n]);
+  }, [activeSpinPlan, art, currentRotationRef, n, xmas]);
 
   return <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-label="Prize wheel" role="img" />;
 }

@@ -1,0 +1,419 @@
+/* =====================================================================================================
+   MIDNIGHT ROYAL — design system for the normal Sales Arena and the Admin Control Center.
+   Midnight Navy x Royal Gold x Champagne x Ivory.
+
+   Isolation: every value below lives on :root (normal Arena + Admin). The Christmas Edition scope
+   ([data-arena-theme="christmas"]) re-declares the ORIGINAL values at the bottom of this file, so
+   Christmas keeps rendering exactly as before. Do not remove that block.
+   ===================================================================================================== */
+:root {
+  /* palette */
+  --mr-navy-deep: #0A1524;
+  --mr-navy: #101C30;
+  --mr-navy-royal: #192C44;
+  --mr-navy-elevated: #213852;
+  --mr-navy-dark-elevated: #14263C;
+  --mr-navy-border: #36506A;
+  --mr-gold: #D4AF37;
+  --mr-gold-rich: #B88924;
+  --mr-gold-soft: #F6D98B;
+  --mr-champagne: #FFE2A0;
+  --mr-gold-highlight: #FFF0C7;
+  --mr-ivory: #F5F1E8;
+  --mr-blue-muted: #A8C0D8;
+  --mr-neutral-cool: #DCE6F2;
+  --mr-neutral-muted: #839BB4;
+  --mr-live: #42E0B5;
+
+  /* semantic tokens (requested set) */
+  --arena-bg: var(--mr-navy);
+  --arena-bg-deep: var(--mr-navy-deep);
+  --arena-surface: var(--mr-navy-royal);
+  --arena-surface-elevated: var(--mr-navy-elevated);
+  --arena-surface-hover: #264260;
+  --arena-overlay: rgba(10, 21, 36, 0.82);
+  --arena-border: var(--mr-navy-border);
+  --arena-border-subtle: rgba(54, 80, 106, 0.55);
+  --arena-border-gold: rgba(212, 175, 55, 0.55);
+  --arena-border-active: var(--mr-gold);
+  --arena-text-primary: var(--mr-ivory);
+  --arena-text-secondary: var(--mr-blue-muted);
+  --arena-text-muted: var(--mr-neutral-muted);
+  --arena-text-gold: var(--mr-champagne);
+  --arena-accent: var(--mr-gold);
+  --arena-accent-hover: var(--mr-gold-soft);
+  --arena-accent-soft: rgba(212, 175, 55, 0.14);
+  --arena-live: var(--mr-live);
+  --arena-success: #42E0B5;
+  --arena-warning: #FFB85C;
+  --arena-danger: #FF6B7F;
+  --arena-gradient-background: linear-gradient(145deg, #0A1524 0%, #101C30 45%, #192C44 100%);
+  --arena-gradient-card: linear-gradient(180deg, rgba(33, 56, 82, 0.92), rgba(20, 38, 60, 0.94));
+  --arena-gradient-gold: linear-gradient(180deg, #FFE9AE 0%, #D4AF37 52%, #B88924 100%);
+  --arena-gradient-metallic: linear-gradient(135deg, #FFF0C7 0%, #F6D98B 28%, #D4AF37 58%, #B88924 100%);
+  --arena-shadow-card: inset 0 1px 0 rgba(255, 240, 199, 0.07), 0 1px 0 rgba(0, 0, 0, 0.4), 0 18px 40px -22px rgba(4, 10, 20, 0.85);
+  --arena-shadow-elevated: inset 0 1px 0 rgba(255, 240, 199, 0.1), 0 2px 0 rgba(0, 0, 0, 0.35), 0 30px 60px -28px rgba(4, 10, 20, 0.95);
+  --arena-shadow-gold: 0 10px 30px -12px rgba(212, 175, 55, 0.55);
+  --arena-glow-gold: 0 0 28px -6px rgba(212, 175, 55, 0.5);
+  --arena-radius-sm: 0.5rem;
+  --arena-radius-md: 0.85rem;
+  --arena-radius-lg: 1.25rem;
+  --arena-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --arena-dur-fast: 140ms;
+  --arena-dur: 240ms;
+  --arena-focus-ring: 0 0 0 2px var(--mr-navy-deep), 0 0 0 4px var(--mr-gold);
+  --arena-z-header: 40;
+  --arena-z-overlay: 60;
+  --arena-z-modal: 80;
+
+  /* triples / colours consumed by the legacy rules in globals.css (re-declared for Christmas below) */
+  --arena-accent-rgb: 212 175 55;
+  --arena-aux-rgb: 255 226 160;
+  --arena-violet-rgb: 66 110 160;
+  --arena-backdrop-a: #14283f;
+  --arena-backdrop-b: #0c2236;
+  --arena-backdrop-c: #0A1524;
+  --arena-backdrop-d: #101C30;
+  --arena-backdrop-e: #08111e;
+  --arena-grid-a: 212 175 55;
+  --arena-label: var(--mr-blue-muted);
+  --arena-sub: var(--mr-neutral-muted);
+  --arena-on-primary: #0A1524;
+  --arena-card-top: rgba(33, 56, 82, 0.94);
+  --arena-card-bottom: rgba(16, 28, 48, 0.96);
+  --arena-spin-a: 66 110 160;
+  --arena-spin-b: 212 175 55;
+  --arena-spin-c: 66 224 181;
+  --arena-spin-base-a: #101C30;
+  --arena-spin-base-b: #0A1524;
+  --arena-spin-cta: linear-gradient(180deg, #FFE9AE 0%, #D4AF37 52%, #B88924 100%);
+  --arena-spin-cta-text: #0A1524;
+  --arena-spin-cta-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 -3px 0 rgba(120,82,8,.45), 0 14px 38px -10px rgba(212,175,55,.75);
+  --arena-panel-bg: rgba(16, 28, 48, 0.9);
+  --arena-hero-a: #1A2F49;
+  --arena-hero-b: #14263C;
+  --arena-hero-c: #0A1524;
+  --arena-star-rgb: 255 240 199;
+  --arena-tile-via: rgba(33, 56, 82, 0.6);
+  --arena-tile-to: rgba(212, 175, 55, 0.12);
+  --arena-cta-a: #FFE9AE;
+  --arena-cta-b: #D4AF37;
+  --arena-cta-b2: #D4AF37;
+  --arena-cta-glow: 212 175 55;
+  --arena-ray-a: 212 175 55;
+  --arena-ray-b: 168 192 216;
+}
+
+/* Text on gold fills: ivory-on-gold is unreadable, navy-on-gold is not. */
+.bg-primary.text-white,
+.from-primary.text-white,
+.bg-gradient-to-r.from-primary,
+.bg-gradient-to-br.from-primary { color: var(--arena-on-primary); }
+
+/* ---------- premium depth utilities (normal theme; Christmas keeps its own look) ---------- */
+.mr-card {
+  position: relative;
+  border-radius: var(--arena-radius-lg);
+  border: 1px solid var(--arena-border-subtle);
+  background: var(--arena-gradient-card);
+  box-shadow: var(--arena-shadow-card);
+  transition: transform var(--arena-dur) var(--arena-ease), border-color var(--arena-dur) var(--arena-ease), box-shadow var(--arena-dur) var(--arena-ease);
+}
+.mr-card::before { /* gold rim light along the top edge */
+  content: ""; position: absolute; inset: 0 12% auto 12%; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 226, 160, 0.55), transparent);
+}
+@media (hover: hover) {
+  .mr-card:hover { transform: translateY(-2px); border-color: var(--arena-border-gold); box-shadow: var(--arena-shadow-elevated), var(--arena-glow-gold); }
+}
+.mr-btn-gold {
+  border-radius: var(--arena-radius-md);
+  color: #0A1524; font-weight: 700;
+  background: var(--arena-gradient-gold);
+  border: 1px solid rgba(255, 240, 199, 0.6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 0 rgba(120, 82, 8, 0.4), 0 8px 18px -8px rgba(212, 175, 55, 0.65);
+  transition: transform var(--arena-dur-fast) var(--arena-ease), filter var(--arena-dur-fast) var(--arena-ease);
+}
+.mr-btn-gold:hover { filter: brightness(1.07); transform: translateY(-1px); }
+.mr-btn-gold:active { transform: translateY(1px); box-shadow: inset 0 2px 4px rgba(120, 82, 8, 0.5), 0 2px 6px -2px rgba(212, 175, 55, 0.5); }
+.mr-btn-gold:disabled { filter: grayscale(0.7) brightness(0.7); box-shadow: none; transform: none; }
+
+/* Accessible focus ring everywhere (keyboard only). */
+:where(a, button, input, select, textarea, [role="tab"], [tabindex]):focus-visible {
+  outline: 2px solid var(--mr-gold);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mr-card, .mr-btn-gold { transition: none; }
+  .mr-card:hover, .mr-btn-gold:hover { transform: none; }
+}
+
+/* ===================================================================================================
+   CHRISTMAS FREEZE: the original (pre-Midnight-Royal) values. Christmas renders exactly as before.
+   =================================================================================================== */
+[data-arena-theme="christmas"] {
+  --arena-accent-rgb: 117 104 255;
+  --arena-aux-rgb: 39 213 255;
+  --arena-violet-rgb: 140 82 255;
+  --arena-backdrop-a: #2a1660;
+  --arena-backdrop-b: #062a44;
+  --arena-backdrop-c: #0b0a24;
+  --arena-backdrop-d: #070b1c;
+  --arena-backdrop-e: #050813;
+  --arena-grid-a: 117 104 255;
+  --arena-label: #aab3d1;
+  --arena-sub: #8a93b3;
+  --arena-on-primary: #ffffff;
+  --arena-card-top: rgba(18, 25, 48, 0.94);
+  --arena-card-bottom: rgba(10, 15, 31, 0.94);
+  --arena-spin-a: 139 92 255;
+  --arena-spin-b: 255 61 180;
+  --arena-spin-c: 34 211 255;
+  --arena-spin-base-a: #0B0A24;
+  --arena-spin-base-b: #060914;
+  --arena-spin-cta: linear-gradient(90deg, #22D3FF 0%, #8B5CFF 50%, #FF3DB4 100%);
+  --arena-spin-cta-text: #ffffff;
+  --arena-spin-cta-shadow: 0 14px 44px -10px rgba(139,92,255,0.9);
+  --arena-panel-bg: rgba(11, 17, 34, 0.85);
+  --arena-hero-a: #101A33;
+  --arena-hero-b: #121B36;
+  --arena-hero-c: #080D1C;
+  --arena-star-rgb: 190 150 255;
+  --arena-tile-via: rgb(89 19 38 / 0.4);
+  --arena-tile-to: rgb(249 115 22 / 0.1);
+  --arena-cta-a: #FFC857;
+  --arena-cta-b: #FF7A45;
+  --arena-cta-b2: #FF8A47;
+  --arena-cta-glow: 139 92 255;
+  --arena-ray-a: 139 92 255;
+  --arena-ray-b: 34 211 255;
+  --color-gold: #FFC857;
+  --color-success: #36E0B5;
+}
+
+/* ---------- Admin Control Center: restrained enterprise depth ---------- */
+.mr-sidebar { box-shadow: 1px 0 0 rgba(212, 175, 55, 0.12), 14px 0 40px -24px rgba(0, 0, 0, 0.7); }
+.mr-nav-active { box-shadow: inset 3px 0 0 var(--mr-gold), 0 8px 18px -12px rgba(0, 0, 0, 0.7); }
+body { background-image: var(--arena-gradient-background); background-attachment: fixed; }
+/* Inputs: dark navy, blue-gray border, gold focus. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea {
+  caret-color: var(--mr-gold);
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus, select:focus, textarea:focus {
+  border-color: var(--mr-gold) !important;
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.2);
+  outline: none;
+}
+::selection { background: rgba(212, 175, 55, 0.35); color: #fff; }
+
+/* ===================================================================================================
+   PHASE 2: Admin Control Center depth system (scoped to .mr-admin; the admin never carries the
+   Christmas attribute, so the public Arena and Christmas Edition are untouched).
+   Layered navy surfaces, thin metallic-gold edges, restrained shadows. No continuous animation.
+   =================================================================================================== */
+.mr-admin { color-scheme: dark; }
+
+/* Surfaces: any rounded card/panel with a white hairline border becomes a raised navy panel. */
+.mr-admin :is(section, div, article, aside)[class*="rounded-2xl"][class*="border-white"],
+.mr-admin :is(section, div, article)[class*="rounded-xl"][class*="border-white"][class*="bg-elevated"],
+.mr-admin :is(section, div, article)[class*="rounded-xl"][class*="border-white"][class*="bg-surface"] {
+  border-color: rgba(212, 175, 55, 0.16);
+  background-image: linear-gradient(180deg, rgba(255, 226, 160, 0.05) 0%, rgba(255, 226, 160, 0) 42%);
+  box-shadow: inset 0 1px 0 rgba(255, 226, 160, 0.10), inset 0 -1px 0 rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.45), 0 18px 34px -22px rgba(3, 9, 18, 0.95);
+}
+/* Nested tiles (KPI tiles, rows inside panels) read one step lower than their parent panel. */
+.mr-admin :is(div, li, article)[class*="rounded-xl"][class*="border-white"][class*="bg-white"] {
+  border-color: rgba(54, 80, 106, 0.75);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 14px -10px rgba(0, 0, 0, 0.7);
+}
+
+/* Gold call-to-action buttons: metallic, with a physical press. Toggles and plain tab chips are excluded. */
+.mr-admin :is(button, a).bg-primary:not([role="switch"]):not(:disabled) {
+  background-image: var(--arena-gradient-gold);
+  border: 1px solid rgba(255, 240, 199, 0.55);
+  color: #0A1524;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 0 rgba(120, 82, 8, 0.38), 0 8px 16px -8px rgba(212, 175, 55, 0.6);
+  transition: transform var(--arena-dur-fast) var(--arena-ease), filter var(--arena-dur-fast) var(--arena-ease), box-shadow var(--arena-dur-fast) var(--arena-ease);
+}
+.mr-admin :is(button, a).bg-primary:not([role="switch"]):not(:disabled):hover { filter: brightness(1.07); }
+.mr-admin :is(button, a).bg-primary:not([role="switch"]):not(:disabled):active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(120, 82, 8, 0.5), 0 2px 6px -2px rgba(212, 175, 55, 0.45);
+}
+.mr-admin :is(button, a).bg-primary:disabled { filter: saturate(0.5) brightness(0.8); }
+.mr-admin [role="switch"][aria-checked="true"] { background-image: var(--arena-gradient-gold); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 0 0 1px rgba(212, 175, 55, 0.4); }
+.mr-admin [role="switch"] > span { box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45); }
+
+/* Secondary (ghost) buttons: raised dark chips with a gold hover edge. */
+.mr-admin button[class*="border-white"][class*="rounded-"]:not(.bg-primary):not([role="switch"]):not([role="tab"]):not([role="radio"]) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 6px -3px rgba(0, 0, 0, 0.7);
+  transition: transform var(--arena-dur-fast) var(--arena-ease), border-color var(--arena-dur-fast) var(--arena-ease), background-color var(--arena-dur-fast) var(--arena-ease);
+}
+.mr-admin button[class*="border-white"][class*="rounded-"]:not(:disabled):hover { border-color: rgba(212, 175, 55, 0.45); }
+.mr-admin button[class*="rounded-"]:not(:disabled):not([role="switch"]):active { transform: translateY(1px); }
+
+/* Segmented controls / tab lists: inset trough with a raised selected segment. */
+.mr-admin [role="tablist"], .mr-admin [role="radiogroup"] {
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.12));
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.04);
+  border-color: rgba(54, 80, 106, 0.8);
+}
+
+/* Form controls: recessed navy fields. */
+.mr-admin :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]) {
+  background-color: rgba(10, 21, 36, 0.78);
+  border-color: #36506A;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+  color: var(--arena-text-primary, #F5F1E8);
+}
+.mr-admin :is(input, select, textarea)::placeholder { color: #839BB4; }
+.mr-admin :is(input, select, textarea):disabled { opacity: 0.55; }
+.mr-admin option { background: #14263C; color: #F5F1E8; }
+.mr-admin input[type="checkbox"], .mr-admin input[type="radio"], .mr-admin input[type="range"] { accent-color: var(--mr-gold); }
+
+/* Tables: quiet header, hairline rows, gold hover wash. */
+.mr-admin table { border-collapse: separate; border-spacing: 0; }
+.mr-admin thead th {
+  color: #A8C0D8; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.7rem;
+  background-image: linear-gradient(180deg, rgba(33, 56, 82, 0.55), rgba(20, 38, 60, 0.55));
+  border-bottom: 1px solid rgba(212, 175, 55, 0.28);
+}
+.mr-admin tbody tr { transition: background-color var(--arena-dur-fast) var(--arena-ease); }
+.mr-admin tbody td { border-color: rgba(54, 80, 106, 0.45); }
+.mr-admin tbody tr:nth-child(even) { background-color: rgba(255, 255, 255, 0.012); }
+.mr-admin tbody tr:hover { background-color: rgba(212, 175, 55, 0.055); }
+.mr-admin :is(div)[class*="overflow-x-auto"][class*="rounded"], .mr-admin :is(div)[class*="overflow-hidden"][class*="rounded"] > table { scrollbar-color: #36506A transparent; }
+
+/* Dialogs: modal panels get a champagne rim, deep shadow and a dimmed navy scrim. */
+.mr-admin [role="dialog"][class*="fixed"] { background-color: rgba(5, 11, 20, 0.72); backdrop-filter: blur(3px); }
+.mr-admin [role="dialog"][class*="fixed"] > :is(div, form, section) {
+  border-color: rgba(212, 175, 55, 0.35);
+  background-image: linear-gradient(180deg, #213852 0%, #14263C 38%, #0F1D31 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 226, 160, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.5), 0 40px 80px -24px rgba(0, 0, 0, 0.95);
+}
+/* Progress / meter bars. */
+.mr-admin [role="progressbar"], .mr-admin [class*="h-2"][class*="rounded-full"][class*="bg-white"] { box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.55); }
+.mr-admin [role="progressbar"] > *, .mr-admin [class*="h-2"][class*="rounded-full"][class*="bg-white"] > [class*="bg-primary"] { background-image: var(--arena-gradient-gold); }
+/* Skeleton / loading placeholders. */
+.mr-admin .animate-pulse { background-image: linear-gradient(90deg, rgba(33, 56, 82, 0.5), rgba(54, 80, 106, 0.35), rgba(33, 56, 82, 0.5)); }
+/* Sticky header: soft metallic underline. */
+.mr-admin header { box-shadow: 0 1px 0 rgba(212, 175, 55, 0.14), 0 10px 24px -18px rgba(0, 0, 0, 0.8); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mr-admin * { transition-duration: 0.01ms !important; }
+}
+
+/* ===================================================================================================
+   PHASE 2: public Arena depth (normal theme only: every rule is scoped to [data-arena-theme="normal"],
+   .mr-teams (added only when Christmas is off) or [data-royal] so Christmas Edition is never touched).
+   =================================================================================================== */
+[data-arena-theme="normal"] .ac-kpi,
+[data-arena-theme="normal"] .ac-panel {
+  border-color: rgba(212, 175, 55, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 226, 160, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.5), 0 22px 40px -26px rgba(3, 9, 18, 0.95);
+}
+[data-arena-theme="normal"] .glass-panel,
+[data-arena-theme="normal"] .glass-panel-elevated {
+  border-color: rgba(212, 175, 55, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 226, 160, 0.12), 0 18px 36px -22px rgba(3, 9, 18, 0.9);
+}
+/* Live sales ticker: navy glass bar with a metallic gold top edge. */
+[data-arena-theme="normal"] .arena-ticker,
+body:not(:has([data-arena-theme="christmas"])) .arena-ticker {
+  background: linear-gradient(180deg, #14263C, #0A1524);
+  border-top: 1px solid #D4AF37;
+  box-shadow: 0 -10px 28px -14px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 226, 160, 0.3);
+}
+body:not(:has([data-arena-theme="christmas"])) .arena-ticker > b { color: #FFE2A0; text-shadow: 0 0 12px rgba(212, 175, 55, 0.45); }
+
+/* ---------- Podium pedestals (rendered only when Christmas is off) ---------- */
+.mr-pedestal {
+  position: relative; display: block; flex: none;
+  width: calc(100% + 2rem); height: var(--ped-h, 30px);
+  margin: 14px -1rem -1rem;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 32%, rgba(0, 0, 0, 0.38)), var(--ped-grad);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -2px 0 rgba(0, 0, 0, 0.35), 0 -10px 18px -12px rgba(0, 0, 0, 0.8);
+}
+.mr-pedestal__top { position: absolute; inset: 0 0 auto 0; height: 7px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.05)); }
+.mr-pedestal__num {
+  position: absolute; inset: 7px 0 0 0; display: grid; place-items: center;
+  font-family: var(--font-heading), system-ui, sans-serif; font-weight: 900; font-size: 1.35rem; line-height: 1;
+  color: rgba(10, 21, 36, 0.55); text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+[data-royal="true"] li[data-rank] { transform-style: preserve-3d; }
+[data-royal="true"] li[data-rank="1"] { box-shadow: 0 0 0 1px rgba(246, 217, 139, 0.55), 0 30px 56px -28px rgba(212, 175, 55, 0.5) !important; }
+
+/* ---------- Teams Arena: championship matchup ---------- */
+.mr-teams [data-testid="team-card"] {
+  --frame: #36506A; --frame-hi: #A8C0D8;
+  isolation: isolate;
+}
+.mr-teams [data-testid="team-card"][data-rank="1"] { --frame: #D4AF37; --frame-hi: #FFF0C7; }
+.mr-teams [data-testid="team-card"][data-rank="2"] { --frame: #A8C0D8; --frame-hi: #FFFFFF; }
+.mr-teams [data-testid="team-card"][data-rank="3"] { --frame: #B87333; --frame-hi: #F6C593; }
+.mr-teams [data-testid="team-card"][data-neutral="true"] { --frame: #A8C0D8; --frame-hi: #DCE6F2; }
+/* Metallic bevelled frame: bright edge top-left, shaded bottom-right. */
+.mr-teams [data-testid="team-card"] {
+  background: linear-gradient(145deg, var(--frame-hi) 0%, var(--frame) 30%, rgba(10, 21, 36, 0.9) 58%, var(--frame) 82%, var(--frame-hi) 100%) !important;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.5), 0 28px 50px -26px rgba(2, 8, 16, 0.95), 0 0 34px -18px var(--frame) !important;
+}
+.mr-teams [data-testid="team-card"] > div {
+  background-color: #0F1D31;
+  background-image: linear-gradient(180deg, #1B3149 0%, #12233A 40%, #0C1A2D 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 226, 160, 0.20), inset 0 0 0 1px rgba(0, 0, 0, 0.45), inset 0 -30px 50px -40px rgba(0, 0, 0, 0.8);
+}
+/* Raised logo frame: a bevelled disc under the crest. */
+.mr-teams .teams-crest::before {
+  content: ""; position: absolute; inset: 9%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.10), rgba(10, 21, 36, 0.55) 70%);
+  box-shadow: inset 0 0 0 2px var(--frame, #D4AF37), inset 0 4px 10px rgba(255, 226, 160, 0.22), 0 12px 20px -10px rgba(0, 0, 0, 0.85), 0 0 0 5px rgba(10, 21, 36, 0.55);
+}
+.mr-teams .teams-crest-halo { opacity: 0.55; }
+/* Rank pill: engraved metal. */
+.mr-teams [data-testid="team-rank"] { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.18)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 10px -4px rgba(0, 0, 0, 0.7) !important; }
+/* Metrics: recessed navy wells with large readable numerals. */
+.mr-teams [data-testid="team-card"] .grid > div[class*="rounded-xl"] {
+  background: linear-gradient(180deg, rgba(6, 14, 26, 0.7), rgba(20, 38, 60, 0.55)) !important;
+  border-color: rgba(54, 80, 106, 0.8) !important;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+/* Target progress: recessed gauge with quarter ticks and a glossy fill. */
+.mr-teams [data-testid="team-target-progress"] {
+  background: linear-gradient(180deg, rgba(6, 14, 26, 0.65), rgba(14, 28, 46, 0.5));
+  border-color: rgba(54, 80, 106, 0.8);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+.mr-teams [data-testid="team-target-progress"] [role="progressbar"] {
+  position: relative; height: 0.95rem; background: #07111F; border: 1px solid rgba(54, 80, 106, 0.9); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7);
+}
+.mr-teams [data-testid="team-target-progress"] [role="progressbar"]::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), rgba(255, 226, 160, 0.4) calc(25% - 1px) 25%);
+}
+.mr-teams [data-testid="team-target-progress"] [role="progressbar"] > div { position: relative; box-shadow: 0 0 12px -2px currentColor; }
+.mr-teams [data-testid="team-target-progress"] [role="progressbar"] > div::after {
+  content: ""; position: absolute; inset: 0 0 52% 0; border-radius: inherit; background: linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.04));
+}
+/* Team top-3 boards and the all-teams performers panel. */
+.mr-teams [data-testid="team-board"], .mr-teams [data-testid="teams-top3"] {
+  background-color: #0F1D31 !important;
+  background-image: linear-gradient(180deg, rgba(33, 56, 82, 0.55), rgba(10, 21, 36, 0.4));
+  border-color: rgba(212, 175, 55, 0.25) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 226, 160, 0.14), 0 20px 36px -24px rgba(2, 8, 16, 0.95) !important;
+}
+.mr-teams [data-testid="member-row"] { border-bottom: 1px solid rgba(54, 80, 106, 0.35); }
+.mr-teams [data-testid="member-row"]:last-child { border-bottom: 0; }
+.mr-teams [data-testid="member-row"]:nth-child(even) { background-color: rgba(255, 255, 255, 0.02); }
+.mr-teams [data-testid="top-performer"] { box-shadow: inset 0 1px 0 rgba(255, 226, 160, 0.14), 0 8px 18px -12px rgba(0, 0, 0, 0.8); }
+.mr-teams [data-testid="top-performer"][data-rank="1"] { box-shadow: inset 0 1px 0 rgba(255, 240, 199, 0.35), 0 0 0 1px rgba(246, 217, 139, 0.4), 0 14px 28px -14px rgba(212, 175, 55, 0.55) !important; }
+.mr-teams [data-testid="teams-race-summary"] { background: linear-gradient(180deg, #14263C, #0A1524) !important; border-color: rgba(212, 175, 55, 0.25); box-shadow: inset 0 1px 0 rgba(255, 226, 160, 0.14); }
+.mr-teams [data-testid="versus-split"] > div { background: #07111F; border: 1px solid rgba(54, 80, 106, 0.9); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7); height: 0.7rem; }
+/* VS emblem */
+.mr-vs svg { filter: drop-shadow(0 14px 14px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 16px rgba(212, 175, 55, 0.28)); overflow: visible; }
+.mr-vs[data-neutral="true"] svg { filter: drop-shadow(0 14px 14px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 12px rgba(168, 192, 216, 0.3)); }
+.mr-vs-sheen { transform: translateX(0); }
+.teams-motion .mr-vs-sheen { animation: mrVsSheen 6.5s ease-in-out infinite; }
+@keyframes mrVsSheen { 0%, 55% { transform: translateX(0); } 100% { transform: translateX(230px); } }
+@media (prefers-reduced-motion: reduce) { .teams-motion .mr-vs-sheen { animation: none; } }

@@ -25,7 +25,7 @@ export function validateReward(draft: RewardDraft, existing: Reward[]): Validati
   else if (existing.some((r) => r.id !== draft.id && r.title.trim().toLowerCase() === title.toLowerCase()))
     errors.title = "Another reward already uses this title.";
   if (draft.description.length > 120) errors.description = "Description must be 120 characters or fewer.";
-  if (!HEX_COLOR.test(draft.color)) errors.color = "Use a 6-digit hex colour, e.g. #7568FF.";
+  if (!HEX_COLOR.test(draft.color)) errors.color = "Use a 6-digit hex colour, e.g. #D4AF37.";
   if (!REWARD_ICONS.includes(draft.icon)) errors.icon = "Choose an icon.";
   if (draft.quantity !== null && (!Number.isInteger(draft.quantity) || draft.quantity < 0))
     errors.quantity = "Quantity must be a whole number ≥ 0, or unlimited.";

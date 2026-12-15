@@ -230,7 +230,7 @@ export default function AdminOverviewPage() {
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
             {cards.map((c) => (
-              <div key={c.label} className="rounded-2xl border border-white/10 bg-[#0D1426]/90 p-4">
+              <div key={c.label} className="rounded-2xl border border-white/10 bg-elevated/90 p-4">
                 <div className="mb-1 flex items-center justify-between text-xs font-semibold text-muted">
                   <span className="truncate">{c.label}</span>
                   <c.icon className="h-4 w-4 shrink-0 text-secondary" />
@@ -242,7 +242,7 @@ export default function AdminOverviewPage() {
             ))}
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-[#0D1426]/90 p-4">
+          <div className="rounded-2xl border border-white/10 bg-elevated/90 p-4">
             <div className="flex items-center justify-between text-sm">
               <span className="font-semibold text-white">Target completion</span>
               <span className="font-heading font-bold text-secondary" data-testid="ov-percent">
@@ -260,7 +260,7 @@ export default function AdminOverviewPage() {
           </div>
 
           <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
-            <div className="rounded-3xl border border-white/10 bg-[#0D1426]/90 p-6">
+            <div className="rounded-3xl border border-white/10 bg-elevated/90 p-6">
               <div className="mb-4 flex items-center justify-between border-b border-white/5 pb-4">
                 <div>
                   <h3 className="font-heading text-base font-bold text-white">{period === "day" ? "Hourly sales performance" : period === "week" ? "Daily sales trend" : "Monthly performance trend"}</h3>
@@ -276,20 +276,20 @@ export default function AdminOverviewPage() {
                       <AreaChart data={d.trend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                         <defs>
                           <linearGradient id="ovGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#7568FF" stopOpacity={0.6} />
-                            <stop offset="95%" stopColor="#7568FF" stopOpacity={0} />
+                            <stop offset="5%" stopColor="#D4AF37" stopOpacity={0.55} />
+                            <stop offset="95%" stopColor="#D4AF37" stopOpacity={0} />
                           </linearGradient>
                         </defs>
                         <XAxis dataKey="label" stroke="#7483A0" fontSize={11} />
                         <YAxis stroke="#7483A0" fontSize={11} allowDecimals={false} />
-                        <Tooltip contentStyle={{ backgroundColor: "#121C32", borderColor: "rgba(117,104,255,0.3)", borderRadius: 12, fontSize: 12 }} />
-                        <Area type="monotone" dataKey="sales" name="Validated sales" stroke="#7568FF" strokeWidth={3} fill="url(#ovGrad)" />
+                        <Tooltip contentStyle={{ backgroundColor: "#14263C", borderColor: "rgba(212,175,55,0.4)", borderRadius: 12, fontSize: 12 }} />
+                        <Area type="monotone" dataKey="sales" name="Validated sales" stroke="#D4AF37" strokeWidth={3} fill="url(#ovGrad)" />
                       </AreaChart>
                     ) : (
                       <BarChart data={d.trend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                         <XAxis dataKey="label" stroke="#7483A0" fontSize={11} />
                         <YAxis stroke="#7483A0" fontSize={11} allowDecimals={false} />
-                        <Tooltip contentStyle={{ backgroundColor: "#121C32", borderColor: "rgba(117,104,255,0.3)", borderRadius: 12, fontSize: 12 }} />
+                        <Tooltip contentStyle={{ backgroundColor: "#14263C", borderColor: "rgba(212,175,55,0.4)", borderRadius: 12, fontSize: 12 }} />
                         <Bar dataKey="sales" name="Validated sales" fill="#27D5FF" radius={[6, 6, 0, 0]} />
                       </BarChart>
                     )}
@@ -299,7 +299,7 @@ export default function AdminOverviewPage() {
               {d.trendNote && <p className="mt-3 text-xs text-text-muted">{d.trendNote}</p>}
             </div>
 
-            <div className="rounded-3xl border border-white/10 bg-[#0D1426]/90 p-6">
+            <div className="rounded-3xl border border-white/10 bg-elevated/90 p-6">
               <h3 className="mb-4 flex items-center gap-2 font-heading text-base font-bold text-white">
                 <Trophy className="h-4 w-4 text-gold" /> Top closers {WORD[period]}
               </h3>
@@ -321,7 +321,7 @@ export default function AdminOverviewPage() {
           </div>
 
           {period === "day" && (
-            <div className="rounded-3xl border border-white/10 bg-[#0D1426]/90 p-6">
+            <div className="rounded-3xl border border-white/10 bg-elevated/90 p-6">
               <h3 className="mb-4 flex items-center gap-2 font-heading text-base font-bold text-white">
                 <Clock className="h-4 w-4 text-secondary" /> Latest validated sales
               </h3>

@@ -259,9 +259,9 @@ function CreateTeamForm({ agents, reload, setMsg }: { agents: Array<{ userCode: 
           </Field>
           <Field label="Team leader (optional)">
             <select className={inputClass} value={d.leaderUserCode} onChange={(e) => setD({ ...d, leaderUserCode: e.target.value })} data-testid="new-team-leader">
-              <option value="" className="bg-[#0D1426]">No leader</option>
+              <option value="" className="bg-elevated">No leader</option>
               {agents.map((a) => (
-                <option key={a.userCode} value={a.userCode} className="bg-[#0D1426]">{a.name} · {a.userCode}</option>
+                <option key={a.userCode} value={a.userCode} className="bg-elevated">{a.name} · {a.userCode}</option>
               ))}
             </select>
           </Field>
@@ -371,9 +371,9 @@ function TeamEditor({
           onChange={(e) => onPatch({ leaderUserCode: e.target.value || null }, e.target.value ? "team leader set" : "team leader cleared")}
           aria-label="Team leader"
         >
-          <option value="" className="bg-[#0D1426]">No team leader</option>
+          <option value="" className="bg-elevated">No team leader</option>
           {members.map((m) => (
-            <option key={m.userCode} value={m.userCode} className="bg-[#0D1426]">{m.name}</option>
+            <option key={m.userCode} value={m.userCode} className="bg-elevated">{m.name}</option>
           ))}
         </select>
         <input type="number" min={0} max={999} defaultValue={team.displayOrder} aria-label="Display order" className={cn(inputClass, "h-8 w-16 py-0 text-xs")} onBlur={(e) => Number(e.target.value) !== team.displayOrder && onPatch({ displayOrder: Number(e.target.value) }, "order saved")} />
@@ -455,19 +455,19 @@ function MembersTab({
           </Field>
           <Field label="Team">
             <select className={inputClass} value={filter.team} onChange={(e) => setFilter({ team: e.target.value })} data-testid="agent-team-filter">
-              <option value="all" className="bg-[#0D1426]">All agents</option>
-              <option value="unassigned" className="bg-[#0D1426]">Unassigned</option>
+              <option value="all" className="bg-elevated">All agents</option>
+              <option value="unassigned" className="bg-elevated">Unassigned</option>
               {view.teams.map((t) => (
-                <option key={t.id} value={t.id} className="bg-[#0D1426]">{t.name}{t.active ? "" : " (archived)"}</option>
+                <option key={t.id} value={t.id} className="bg-elevated">{t.name}{t.active ? "" : " (archived)"}</option>
               ))}
             </select>
           </Field>
           <Field label="Designation">
             <select className={inputClass} value={des} onChange={(e) => setDes(e.target.value as typeof des)} data-testid="agent-designation-filter">
-              <option value="all" className="bg-[#0D1426]">All</option>
-              <option value="senior" className="bg-[#0D1426]">Senior</option>
-              <option value="junior" className="bg-[#0D1426]">Junior</option>
-              <option value="none" className="bg-[#0D1426]">Not set</option>
+              <option value="all" className="bg-elevated">All</option>
+              <option value="senior" className="bg-elevated">Senior</option>
+              <option value="junior" className="bg-elevated">Junior</option>
+              <option value="none" className="bg-elevated">Not set</option>
             </select>
           </Field>
           <Field label="Effective from">
@@ -505,9 +505,9 @@ function MembersTab({
                     aria-label={`Designation of ${a.name}`}
                     data-testid="member-designation"
                   >
-                    <option value="" disabled className="bg-[#0D1426]">Not set</option>
-                    <option value="senior" className="bg-[#0D1426]">{DES.senior}</option>
-                    <option value="junior" className="bg-[#0D1426]">{DES.junior}</option>
+                    <option value="" disabled className="bg-elevated">Not set</option>
+                    <option value="senior" className="bg-elevated">{DES.senior}</option>
+                    <option value="junior" className="bg-elevated">{DES.junior}</option>
                   </select>
                 </td>
                 <td className={cn(td, "text-text-muted")}>{a.since ?? "—"}</td>
@@ -541,25 +541,25 @@ function MembersTab({
         <div className="grid gap-3 md:grid-cols-[1fr_12rem_11rem_auto] md:items-end">
           <Field label="Agent">
             <select className={inputClass} value={assign.userCode} onChange={(e) => setAssign({ ...assign, userCode: e.target.value })} data-testid="assign-agent">
-              <option value="" className="bg-[#0D1426]">Choose an agent…</option>
+              <option value="" className="bg-elevated">Choose an agent…</option>
               {view.unassigned.map((a) => (
-                <option key={a.userCode} value={a.userCode} className="bg-[#0D1426]">{a.name} · {a.userCode}{a.active ? "" : " (inactive)"}</option>
+                <option key={a.userCode} value={a.userCode} className="bg-elevated">{a.name} · {a.userCode}{a.active ? "" : " (inactive)"}</option>
               ))}
             </select>
           </Field>
           <Field label="Team">
             <select className={inputClass} value={assign.teamId} onChange={(e) => setAssign({ ...assign, teamId: e.target.value })} data-testid="assign-team">
-              <option value="" className="bg-[#0D1426]">Choose…</option>
+              <option value="" className="bg-elevated">Choose…</option>
               {activeTeams.map((t) => (
-                <option key={t.id} value={t.id} className="bg-[#0D1426]">{t.name}</option>
+                <option key={t.id} value={t.id} className="bg-elevated">{t.name}</option>
               ))}
             </select>
           </Field>
           <Field label="Designation">
             <select className={inputClass} value={assign.designation} onChange={(e) => setAssign({ ...assign, designation: e.target.value as Designation })} data-testid="assign-designation">
-              <option value="" className="bg-[#0D1426]">Keep current</option>
-              <option value="senior" className="bg-[#0D1426]">{DES.senior}</option>
-              <option value="junior" className="bg-[#0D1426]">{DES.junior}</option>
+              <option value="" className="bg-elevated">Keep current</option>
+              <option value="senior" className="bg-elevated">{DES.senior}</option>
+              <option value="junior" className="bg-elevated">{DES.junior}</option>
             </select>
           </Field>
           <PrimaryButton
@@ -622,7 +622,7 @@ function TransferDialog({
   const to = teams.find((t) => t.id === teamId) ?? null;
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Move ${agent.name}`} data-testid="transfer-dialog">
-      <div className="w-full max-w-lg space-y-4 rounded-2xl border border-white/10 bg-[#0D1426] p-5 shadow-2xl">
+      <div className="w-full max-w-lg space-y-4 rounded-2xl border border-white/10 bg-elevated p-5 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-secondary">{from ? "Transfer agent" : "Assign agent"}</p>
@@ -635,7 +635,7 @@ function TransferDialog({
           <Field label="Destination team">
             <select className={inputClass} value={teamId} onChange={(e) => setTeamId(e.target.value)} data-testid="transfer-team">
               {teams.map((t) => (
-                <option key={t.id} value={t.id} className="bg-[#0D1426]">{t.name}</option>
+                <option key={t.id} value={t.id} className="bg-elevated">{t.name}</option>
               ))}
             </select>
           </Field>
@@ -644,9 +644,9 @@ function TransferDialog({
           </Field>
           <Field label="Designation">
             <select className={inputClass} value={designation} onChange={(e) => setDesignation(e.target.value as Designation | "")} data-testid="transfer-designation">
-              <option value="" className="bg-[#0D1426]">Keep {agent.designation ? DES[agent.designation] : "not set"}</option>
-              <option value="senior" className="bg-[#0D1426]">{DES.senior}</option>
-              <option value="junior" className="bg-[#0D1426]">{DES.junior}</option>
+              <option value="" className="bg-elevated">Keep {agent.designation ? DES[agent.designation] : "not set"}</option>
+              <option value="senior" className="bg-elevated">{DES.senior}</option>
+              <option value="junior" className="bg-elevated">{DES.junior}</option>
             </select>
           </Field>
         </div>
@@ -790,9 +790,9 @@ function ImportTab({ reload }: { reload: () => Promise<void> }) {
             {t.leaderReference && (
               <Field label={`Team leader (sheet header: “${t.leaderReference}”)`} hint="Optional. Not counted as a team member.">
                 <select className={cn(inputClass, "max-w-xs")} value={leaders[t.slug] ?? ""} onChange={(e) => setLeaders({ ...leaders, [t.slug]: e.target.value })} data-testid={`leader-${t.slug}`}>
-                  <option value="" className="bg-[#0D1426]">No leader (decide later)</option>
+                  <option value="" className="bg-elevated">No leader (decide later)</option>
                   {t.leaderCandidates.map((c) => (
-                    <option key={c.userCode} value={c.userCode} className="bg-[#0D1426]">{c.name} · {c.userCode} ({c.reason})</option>
+                    <option key={c.userCode} value={c.userCode} className="bg-elevated">{c.name} · {c.userCode} ({c.reason})</option>
                   ))}
                 </select>
               </Field>
@@ -813,11 +813,11 @@ function ImportTab({ reload }: { reload: () => Promise<void> }) {
                   </td>
                   <td className={td}>
                     <select className={cn(inputClass, "min-w-[18rem]", sel && dupes.has(sel) && "border-rose-400")} value={sel} onChange={(e) => setChoice({ ...choice, [key]: e.target.value })} data-testid="import-choice">
-                      <option value="" className="bg-[#0D1426]">Leave unassigned</option>
+                      <option value="" className="bg-elevated">Leave unassigned</option>
                       {m.candidates.length > 0 && (
                         <optgroup label="Suggested">
                           {m.candidates.map((c) => (
-                            <option key={c.userCode} value={c.userCode} className="bg-[#0D1426]">
+                            <option key={c.userCode} value={c.userCode} className="bg-elevated">
                               {c.name} · {c.userCode} — {c.reason}{c.currentTeam ? ` · now in ${c.currentTeam}` : ""}
                             </option>
                           ))}
@@ -825,7 +825,7 @@ function ImportTab({ reload }: { reload: () => Promise<void> }) {
                       )}
                       <optgroup label="All verified agents">
                         {pv.candidates.filter((c) => !m.candidates.some((x) => x.userCode === c.userCode)).map((c) => (
-                          <option key={c.userCode} value={c.userCode} className="bg-[#0D1426]">{c.name} · {c.userCode}</option>
+                          <option key={c.userCode} value={c.userCode} className="bg-elevated">{c.name} · {c.userCode}</option>
                         ))}
                       </optgroup>
                     </select>
@@ -889,9 +889,9 @@ function HistoryTab({
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Team">
           <select className={cn(inputClass, "w-56")} value={filter.teamId ?? ""} onChange={(e) => setFilter({ teamId: e.target.value || undefined, label: view?.teams.find((t) => t.id === e.target.value)?.name })} data-testid="history-team-filter">
-            <option value="" className="bg-[#0D1426]">All teams</option>
+            <option value="" className="bg-elevated">All teams</option>
             {view?.teams.map((t) => (
-              <option key={t.id} value={t.id} className="bg-[#0D1426]">{t.name}{t.active ? "" : " (archived)"}</option>
+              <option key={t.id} value={t.id} className="bg-elevated">{t.name}{t.active ? "" : " (archived)"}</option>
             ))}
           </select>
         </Field>

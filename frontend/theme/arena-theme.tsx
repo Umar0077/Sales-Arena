@@ -23,7 +23,7 @@ export const ARENA_THEMES: Readonly<Record<ArenaThemeId, ArenaThemeMeta>> = Obje
     subtitle: "Default Broadcast",
     badge: "Default Broadcast",
     description: "Original Sales Arena appearance and sound experience.",
-    palette: ["#7568FF", "#27D5FF", "#36E0B5", "#FFC857", "#070B16"],
+    palette: ["#D4AF37", "#FFE2A0", "#42E0B5", "#F5F1E8", "#101C30"],
     highlights: ["Original Broadcast Colors", "Normal Arena Cub", "Standard Sale & Bonus Audio"],
   },
   christmas: {

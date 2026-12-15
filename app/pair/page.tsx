@@ -38,7 +38,7 @@ export default function PairDisplayPage() {
   return (
     <div className="grid min-h-screen place-items-center px-4">
       <ArenaBackdrop variant="console" />
-      <form onSubmit={submit} className="w-full max-w-md rounded-3xl border border-white/[0.08] bg-[#0B1122]/85 p-8 text-center backdrop-blur-xl">
+      <form onSubmit={submit} className="w-full max-w-md rounded-3xl border border-white/[0.08] bg-elevated/85 p-8 text-center backdrop-blur-xl">
         <div className="mb-6 flex justify-center"><BrandLogo size={48} subtitle="Display pairing" /></div>
         <MonitorCheck className="mx-auto h-10 w-10 text-secondary" />
         <h1 className="mt-3 font-heading text-2xl font-extrabold text-white">Pair this display</h1>

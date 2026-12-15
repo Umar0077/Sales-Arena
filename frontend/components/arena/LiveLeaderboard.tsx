@@ -129,10 +129,10 @@ export const LiveLeaderboard = memo(function LiveLeaderboard({ period = "day", c
   return (
     <section
       aria-label="Leaderboard"
-      className="@container flex h-full flex-col overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0B1122]/85 shadow-[0_30px_80px_-30px_rgba(117,104,255,0.45)] backdrop-blur-xl"
+      className="@container flex h-full flex-col overflow-hidden rounded-3xl border border-white/[0.08] bg-[var(--arena-panel-bg)] shadow-[0_30px_80px_-30px_rgb(var(--arena-accent-rgb)/0.45)] backdrop-blur-xl"
     >
       {/* Header */}
-      <header className="relative flex items-center justify-between gap-3 overflow-hidden bg-gradient-to-r from-[#3B22B8] via-[#5136D9] to-[#3A2C8E] px-5 py-4">
+      <header className="relative flex items-center justify-between gap-3 overflow-hidden bg-gradient-to-r from-[#14263C] via-[#213852] to-[#14263C] border-b border-primary/30 px-5 py-4">
         <div className="pointer-events-none absolute -right-10 -top-16 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
         <div className="relative flex min-w-0 items-center gap-3">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/20 bg-white/10">

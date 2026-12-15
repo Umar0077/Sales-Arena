@@ -18,6 +18,16 @@ interface BroadcastHeroProps {
 }
 
 /** Daily Arena hero: the live stadium panel and the current #1. Presentation only (same props and data as before). */
+/** Navy or white initials, whichever has the higher WCAG contrast on the team colour. */
+function readableOn(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return "#0A1524";
+  const n = parseInt(m[1], 16);
+  const lin = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const L = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return 1.05 / (L + 0.05) > (L + 0.05) / 0.0572 ? "#FFFFFF" : "#0A1524";
+}
+
 export const BroadcastHero = memo(function BroadcastHero({
   latestSale,
   agent,
@@ -30,7 +40,7 @@ export const BroadcastHero = memo(function BroadcastHero({
   const spinOn = useSettingsStore((s) => s.spinFeatureEnabled);
   const liveMode = useArenaStore((s) => s.liveMode);
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-primary/25 bg-gradient-to-br from-[#101A33] via-[#121B36] to-[#080D1C] p-4 shadow-[0_30px_70px_-40px_rgba(117,104,255,0.7)] lg:p-5" data-testid="broadcast-hero">
+    <div className="relative overflow-hidden rounded-3xl border border-primary/25 bg-gradient-to-br from-[var(--arena-hero-a)] via-[var(--arena-hero-b)] to-[var(--arena-hero-c)] p-4 shadow-[0_30px_70px_-40px_rgb(var(--arena-accent-rgb)/0.7)] lg:p-5" data-testid="broadcast-hero">
       {/* Ambient light */}
       <div className="pointer-events-none absolute -left-24 -top-28 h-72 w-72 rounded-full bg-primary/20 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-28 right-[20%] h-64 w-96 rounded-full bg-gold/10 blur-3xl" />
@@ -124,7 +134,7 @@ export const BroadcastHero = memo(function BroadcastHero({
                 <div className="relative shrink-0">
                   <div
                     className="flex h-16 w-16 items-center justify-center rounded-2xl font-heading text-2xl font-black text-white shadow-lg ring-2 ring-gold/60 ring-offset-2 ring-offset-[#151A30]"
-                    style={{ backgroundColor: isChristmas ? "#A61F32" : topAgent.team?.color || "#7568FF" }}
+                    style={{ backgroundColor: isChristmas ? "#A61F32" : topAgent.team?.color || "#D4AF37", ...(isChristmas ? {} : { color: readableOn(topAgent.team?.color || "#D4AF37") }) }}
                   >
                     {topAgent.agent.initials}
                   </div>

@@ -71,7 +71,7 @@ export function AchievementPopup({ agent, team, periodSales, available, reason, 
         className={`relative w-full max-w-xl overflow-hidden rounded-[28px] border px-6 pb-8 pt-10 text-center shadow-[0_0_80px_-10px_rgba(255,200,87,0.45)] sm:px-10 ${
           isChristmas
             ? "border-[#D8AF58]/60 bg-gradient-to-b from-[#3A0C18] via-[#132E25] to-[#12060B]"
-            : "border-gold/40 bg-gradient-to-b from-[#1A1338] via-[#0E1430] to-[#0A0F22]"
+            : "border-gold/40 bg-gradient-to-b from-[#213852] via-[#14263C] to-[#0A1524]"
         }`}
       >
         {/* Light sweep + rays */}
@@ -79,7 +79,7 @@ export function AchievementPopup({ agent, team, periodSales, available, reason, 
         <div className="pointer-events-none absolute -top-24 left-1/2 h-48 w-72 -translate-x-1/2 rounded-full bg-gold/30 blur-3xl" />
 
         <motion.div
-          className="relative mx-auto mb-5 grid h-32 w-32 place-items-center overflow-hidden rounded-3xl border border-gold/55 bg-gradient-to-br from-gold/30 via-[#591326]/40 to-orange-500/10 shadow-[0_0_40px_-8px_rgba(255,200,87,0.55)] sm:h-40 sm:w-40"
+          className="relative mx-auto mb-5 grid h-32 w-32 place-items-center overflow-hidden rounded-3xl border border-gold/55 bg-gradient-to-br from-gold/30 via-[var(--arena-tile-via)] to-[var(--arena-tile-to)] shadow-[0_0_40px_-8px_rgba(255,200,87,0.55)] sm:h-40 sm:w-40"
           animate={reducedMotion ? undefined : { rotate: [0, -4, 4, -2, 0], scale: [1, 1.06, 1] }}
           transition={{ duration: 1.6, repeat: Infinity, repeatDelay: 1.2 }}
         >
@@ -117,7 +117,7 @@ export function AchievementPopup({ agent, team, periodSales, available, reason, 
           <button
             onClick={onSpin}
             autoFocus
-            className="spin-cta group relative inline-flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#FFC857] via-[#FFB347] to-[#FF7A45] px-10 py-4 font-heading text-xl font-extrabold tracking-wide text-[#1A1206] shadow-[0_12px_40px_-8px_rgba(255,180,71,0.8)] transition-transform hover:scale-[1.03] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-gold/50"
+            className="spin-cta group relative inline-flex items-center gap-3 rounded-2xl bg-[image:linear-gradient(90deg,var(--arena-cta-a),var(--arena-cta-b))] px-10 py-4 font-heading text-xl font-extrabold tracking-wide text-[#1A1206] shadow-[0_12px_40px_-8px_rgba(255,180,71,0.8)] transition-transform hover:scale-[1.03] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-gold/50"
           >
             <Disc3 className="h-6 w-6 transition-transform duration-700 group-hover:rotate-180" />
             SPIN NOW

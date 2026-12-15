@@ -163,7 +163,7 @@ export default function LiveArenaControlsPage() {
         <Field label="Agent" htmlFor="sim-agent">
           <select id="sim-agent" value={agentId} onChange={(e) => setAgentId(e.target.value)} className={inputClass} data-testid="sim-agent">
             {agents.map((a) => (
-              <option key={a.id} value={a.id} className="bg-[#0D1426]">
+              <option key={a.id} value={a.id} className="bg-elevated">
                 {a.name}
               </option>
             ))}
@@ -261,7 +261,7 @@ export default function LiveArenaControlsPage() {
                         useArenaStore.getState().setLeadStatus(lead.id, e.target.value as SaleStatus);
                         notify(`Lead marked ${STATUS_LABEL[e.target.value as SaleStatus].toLowerCase()}.`);
                       }}
-                      className="rounded-lg border border-white/10 bg-[#070B16] px-2 py-1 text-xs text-white"
+                      className="rounded-lg border border-white/10 bg-background px-2 py-1 text-xs text-white"
                     >
                       {(Object.keys(STATUS_LABEL) as SaleStatus[]).map((st) => (
                         <option key={st} value={st}>{STATUS_LABEL[st]}</option>

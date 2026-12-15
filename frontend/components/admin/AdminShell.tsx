@@ -77,7 +77,7 @@ export default function AdminShell({ children, admin, csrfToken }: { children: R
             aria-current={active ? "page" : undefined}
             className={cn(
               "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-              active ? "bg-primary/15 text-white ring-1 ring-primary/40" : "text-text-secondary hover:bg-white/[0.04] hover:text-white",
+              active ? "mr-nav-active bg-surface-hover text-white ring-1 ring-primary/50" : "text-text-secondary hover:bg-white/[0.05] hover:text-white",
             )}
           >
             <span className={cn("w-5 text-right text-[11px] font-semibold tabular", active ? "text-secondary" : "text-text-muted")}>{i + 1}</span>
@@ -90,11 +90,11 @@ export default function AdminShell({ children, admin, csrfToken }: { children: R
   );
 
   return (
-    <div className="min-h-screen">
+    <div className="mr-admin min-h-screen">
       <ArenaBackdrop variant="console" />
 
       {/* Sidebar (desktop) */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col border-r border-white/[0.06] bg-[#080C19]/90 backdrop-blur-xl lg:flex">
+      <aside className="mr-sidebar fixed inset-y-0 left-0 z-40 hidden w-72 flex-col border-r border-primary/15 bg-[#0A1524]/95 backdrop-blur-xl lg:flex">
         <div className="flex h-16 items-center border-b border-white/[0.06] px-5">
           <BrandLogo size={36} subtitle="Admin Panel" />
         </div>
@@ -111,7 +111,7 @@ export default function AdminShell({ children, admin, csrfToken }: { children: R
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Admin navigation">
           <div className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-72 overflow-y-auto border-r border-white/10 bg-[#080C19]">
+          <div className="absolute inset-y-0 left-0 w-72 overflow-y-auto border-r border-white/10 bg-background">
             <div className="flex h-16 items-center justify-between border-b border-white/[0.06] px-4">
               <BrandLogo size={32} subtitle="Admin Panel" />
               <button onClick={() => setOpen(false)} className="grid h-9 w-9 place-items-center rounded-lg text-text-secondary hover:text-white" aria-label="Close menu">
@@ -127,7 +127,7 @@ export default function AdminShell({ children, admin, csrfToken }: { children: R
       <PoweredBy className="lg:hidden" />
 
       <div className="lg:pl-72">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-white/[0.06] bg-[#070B16]/75 px-4 backdrop-blur-xl lg:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-white/[0.06] bg-background/75 px-4 backdrop-blur-xl lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button onClick={() => setOpen(true)} className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 text-text-secondary hover:text-white lg:hidden" aria-label="Open menu">
               <Menu className="h-5 w-5" />

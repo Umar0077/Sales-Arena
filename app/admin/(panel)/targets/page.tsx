@@ -130,7 +130,7 @@ export default function TargetManagementPage() {
       </div>
 
       <TeamTargets />
-      <section className="rounded-2xl border border-white/[0.07] bg-[#0D1426]/70 p-5 space-y-5">
+      <section className="rounded-2xl border border-white/[0.07] bg-elevated/70 p-5 space-y-5">
         <div className="flex flex-wrap items-end gap-4">
           <div>
             <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-text-muted">Period</p>
@@ -159,7 +159,7 @@ export default function TargetManagementPage() {
               type="date"
               value={date}
               onChange={(e) => e.target.value && setDate(e.target.value)}
-              className="rounded-xl border border-white/10 bg-[#0A0F1E] px-3 py-2 text-sm text-white [color-scheme:dark]"
+              className="rounded-xl border border-white/10 bg-background px-3 py-2 text-sm text-white [color-scheme:dark]"
             />
           </label>
           <p className="pb-2 text-sm text-text-secondary" data-testid="target-period-range">
@@ -194,7 +194,7 @@ export default function TargetManagementPage() {
         </p>
       </section>
 
-      <section className="rounded-2xl border border-white/[0.07] bg-[#0D1426]/70 p-5 space-y-4">
+      <section className="rounded-2xl border border-white/[0.07] bg-elevated/70 p-5 space-y-4">
         <h2 className="font-heading text-lg font-bold text-white">Set target</h2>
         <div className="grid gap-4 sm:grid-cols-[200px_1fr_auto] sm:items-end">
           <label className="block">
@@ -208,7 +208,7 @@ export default function TargetManagementPage() {
               onChange={(e) => setValue(e.target.value)}
               placeholder="e.g. 40"
               data-testid="target-input"
-              className="w-full rounded-xl border border-white/10 bg-[#0A0F1E] px-3 py-2 text-white"
+              className="w-full rounded-xl border border-white/10 bg-background px-3 py-2 text-white"
             />
           </label>
           <label className="block">
@@ -218,7 +218,7 @@ export default function TargetManagementPage() {
               maxLength={300}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Why it changed"
-              className="w-full rounded-xl border border-white/10 bg-[#0A0F1E] px-3 py-2 text-white"
+              className="w-full rounded-xl border border-white/10 bg-background px-3 py-2 text-white"
             />
           </label>
           <button
@@ -239,7 +239,7 @@ export default function TargetManagementPage() {
         {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
       </section>
 
-      <section className="rounded-2xl border border-white/[0.07] bg-[#0D1426]/70 p-5 space-y-4">
+      <section className="rounded-2xl border border-white/[0.07] bg-elevated/70 p-5 space-y-4">
         <h2 className="flex items-center gap-2 font-heading text-lg font-bold text-white">
           <History className="h-5 w-5 text-secondary" /> Change history
         </h2>

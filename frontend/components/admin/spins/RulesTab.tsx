@@ -114,7 +114,7 @@ export function RulesTab() {
           ["Completed prizes", data.totals.completed_prizes ?? 0],
           ["Connected TVs (15m)", data.totals.connected_tvs ?? 0],
         ].map(([k, v]) => (
-          <div key={k as string} className="rounded-xl border border-white/[0.07] bg-[#0B1122]/80 px-4 py-3">
+          <div key={k as string} className="rounded-xl border border-white/[0.07] bg-elevated/80 px-4 py-3">
             <div className="text-xs text-text-muted">{k}</div>
             <div className="mt-1 font-heading text-2xl font-bold text-white tabular">{v}</div>
           </div>
@@ -179,7 +179,7 @@ export function RulesTab() {
         </Field>
         <Field label="Manual grant limit" hint="Most spins one manual allocation may grant.">
           <div className="flex items-center gap-2">
-            <input type="number" min={1} max={1000} value={maxGrant} onChange={(e) => setMaxGrant(Number(e.target.value))} className={`${inputClass} w-28`} />
+            <input type="number" min={1} max={1000} value={maxGrant} onChange={(e) => setMaxGrant(Number(e.target.value))} className={`${inputClass} w-28`} aria-label="Manual grant limit" />
             <GhostButton disabled={busy || maxGrant === s.manualMaxPerGrant} onClick={() => saveSettings({ manualMaxPerGrant: maxGrant }, "Manual grant limit saved.")}>Save</GhostButton>
           </div>
         </Field>
@@ -216,10 +216,10 @@ export function RulesTab() {
           />
         )}
         <Field label="Validated sales required" hint="Per threshold, e.g. 2 = every 2 validated sales.">
-          <input type="number" min={1} max={1000} value={form.salesPerSpin} onChange={(e) => setForm({ ...form, salesPerSpin: Number(e.target.value) })} className={`${inputClass} w-28`} data-testid="rule-sales" />
+          <input type="number" min={1} max={1000} value={form.salesPerSpin} onChange={(e) => setForm({ ...form, salesPerSpin: Number(e.target.value) })} className={`${inputClass} w-28`} data-testid="rule-sales" aria-label="Validated sales per spin" />
         </Field>
         <Field label="Spins per threshold">
-          <input type="number" min={1} max={100} value={form.spinsPerThreshold} onChange={(e) => setForm({ ...form, spinsPerThreshold: Number(e.target.value) })} className={`${inputClass} w-28`} data-testid="rule-spins" />
+          <input type="number" min={1} max={100} value={form.spinsPerThreshold} onChange={(e) => setForm({ ...form, spinsPerThreshold: Number(e.target.value) })} className={`${inputClass} w-28`} data-testid="rule-spins" aria-label="Spins per threshold" />
         </Field>
         <Choice
           label="Counting period"
@@ -237,7 +237,7 @@ export function RulesTab() {
           </div>
         </Field>
         <Field label="Change note" hint="Why this change? Saved in the history.">
-          <input value={form.note} maxLength={500} onChange={(e) => setForm({ ...form, note: e.target.value })} className={inputClass} />
+          <input value={form.note} maxLength={500} onChange={(e) => setForm({ ...form, note: e.target.value })} className={inputClass} aria-label="Rule note" />
         </Field>
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/10 px-4 py-3 text-sm text-white">
           <span data-testid="rule-preview">

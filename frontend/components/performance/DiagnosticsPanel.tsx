@@ -113,7 +113,7 @@ export function DiagnosticsPanel() {
       <div className="mt-3 border-t border-white/5 pt-2 text-[10px] space-y-1">
         <div className="flex justify-between items-center">
           <span className="text-muted">Data Engine:</span>
-          <span className={dataSourceMode === "production" ? "text-emerald-400 font-bold" : "text-purple-400 font-bold"}>
+          <span className={dataSourceMode === "production" ? "text-emerald-400 font-bold" : "text-secondary font-bold"}>
             {dataSourceMode === "production" ? "PRODUCTION (LIVE)" : "DEMO (SIMULATED)"}
           </span>
         </div>

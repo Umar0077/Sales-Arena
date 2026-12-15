@@ -334,7 +334,7 @@ export function AgentEmojiSettings() {
             >
               <option value="">-- Choose an agent --</option>
               {filteredAgents.map((a) => (
-                <option key={a.id} value={a.id} className="bg-[#0D1426]">
+                <option key={a.id} value={a.id} className="bg-elevated">
                   {a.name} ({a.user_code}) {a.asset_id ? "✓ [Emoji Assigned]" : "— [No Emoji]"}
                 </option>
               ))}
@@ -344,7 +344,7 @@ export function AgentEmojiSettings() {
 
         {/* 3. Selected Agent Detail & Assignment Controls */}
         {selectedAgent && (
-          <div className="rounded-xl border border-white/10 bg-[#0B1224] p-5 space-y-6">
+          <div className="rounded-xl border border-white/10 bg-elevated p-5 space-y-6">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-4">
               <div>
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
@@ -451,7 +451,7 @@ export function AgentEmojiSettings() {
             </div>
 
             {/* 4. Mandatory Celebration Preview (Part E) */}
-            <div className="rounded-xl border border-purple-500/20 bg-purple-950/10 p-5 space-y-4">
+            <div className="rounded-xl border border-primary/25 bg-primary/5 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <Tv className="w-4 h-4 text-secondary" />
@@ -476,7 +476,7 @@ export function AgentEmojiSettings() {
                       setPreviewMode(e.target.value as typeof previewMode);
                       setActivePreview(null);
                     }}
-                    className="rounded-lg border border-white/20 bg-[#121A30] px-3 py-1.5 text-xs text-white"
+                    className="rounded-lg border border-white/20 bg-surface px-3 py-1.5 text-xs text-white"
                   >
                     <option value="daily">Daily Arena</option>
                     <option value="weekly">Weekly Arena</option>
@@ -495,7 +495,7 @@ export function AgentEmojiSettings() {
                         setTeamOverride(e.target.value as typeof teamOverride);
                         setActivePreview(null);
                       }}
-                      className="rounded-lg border border-white/20 bg-[#121A30] px-3 py-1.5 text-xs text-white"
+                      className="rounded-lg border border-white/20 bg-surface px-3 py-1.5 text-xs text-white"
                     >
                       <option value="">Actual Team ({selectedAgent.team?.name ?? "Fallback Crest"})</option>
                       <option value="lion">Team Sigma (Lion Theme)</option>
@@ -511,7 +511,7 @@ export function AgentEmojiSettings() {
                     type="checkbox"
                     checked={previewSound}
                     onChange={(e) => setPreviewSound(e.target.checked)}
-                    className="rounded border-white/20 accent-[#7568FF]"
+                    className="rounded border-white/20 accent-primary"
                   />
                   {previewSound ? <Volume2 className="w-3.5 h-3.5 text-secondary" /> : <VolumeX className="w-3.5 h-3.5 text-text-muted" />}
                   Preview with sound
@@ -536,7 +536,7 @@ export function AgentEmojiSettings() {
               {/* 16:9 TV Monitor Preview Frame */}
               <div
                 data-preview-stage="true"
-                className="relative aspect-video w-full overflow-hidden rounded-xl border border-purple-500/30 bg-[#070B16] shadow-2xl [container-type:size]"
+                className="relative aspect-video w-full overflow-hidden rounded-xl border border-primary/30 bg-background shadow-2xl [container-type:size]"
                 style={{ transform: "translateZ(0)" }}
                 aria-label="Local celebration preview"
               >
@@ -599,7 +599,7 @@ export function AgentEmojiSettings() {
               return (
                 <div
                   key={a.id}
-                  className="rounded-xl border border-white/10 bg-[#0B1122]/70 p-2.5 flex flex-col justify-between hover:border-secondary/40 transition-colors"
+                  className="rounded-xl border border-white/10 bg-elevated/70 p-2.5 flex flex-col justify-between hover:border-secondary/40 transition-colors"
                 >
                   <div className="h-28 w-full flex items-center justify-center bg-black/40 rounded-lg p-1.5 mb-2">
                     <img

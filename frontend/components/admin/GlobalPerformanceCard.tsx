@@ -54,7 +54,7 @@ export function GlobalPerformanceCard() {
   };
 
   return (
-    <section className="rounded-2xl border border-white/[0.07] bg-[#0D1426]/70 p-5 space-y-4" data-testid="global-performance">
+    <section className="rounded-2xl border border-white/[0.07] bg-elevated/70 p-5 space-y-4" data-testid="global-performance">
       <div>
         <h2 className="flex items-center gap-2 font-heading text-lg font-bold text-white">
           <Gauge className="h-5 w-5 text-secondary" /> Global Display Performance

@@ -20,7 +20,7 @@ export function ScreenTitle({ eyebrow, title, rule, accent, inactiveNote, tone }
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="hidden h-11 w-1.5 shrink-0 rounded-full sm:block" style={{ background: champ ? (isChristmas ? "linear-gradient(180deg, #FFE08A, #126B46)" : "linear-gradient(180deg, #FFE08A, #7568FF)") : `linear-gradient(180deg, ${accent}, transparent)`, boxShadow: `0 0 16px ${champ ? "rgba(255,200,87,0.5)" : `${accent}66`}` }} />
+        <span className="hidden h-11 w-1.5 shrink-0 rounded-full sm:block" style={{ background: champ ? (isChristmas ? "linear-gradient(180deg, #FFE08A, #126B46)" : "linear-gradient(180deg, #FFE08A, #D4AF37)") : `linear-gradient(180deg, ${accent}, transparent)`, boxShadow: `0 0 16px ${champ ? "rgba(255,200,87,0.5)" : `${accent}66`}` }} />
         <div className="min-w-0">
           <p className="text-xs font-bold tracking-[0.3em]" style={{ color: champ ? "#FFD978" : accent }}>{eyebrow}</p>
           <h1
@@ -114,7 +114,7 @@ export function AwardFeed({ title, awards, currency, accent, empty }: { title: s
         </div>
         <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: `${accent}22`, color: accent }}>BONUSES</span>
       </div>
-      <ul className="max-h-[420px] space-y-2.5 overflow-y-auto pr-1" data-testid="award-feed">
+      <ul className="max-h-[420px] space-y-2.5 overflow-y-auto pr-1" data-testid="award-feed" tabIndex={0} aria-label="Recent awards">
         {awards.length === 0 && (
           <li className="ac-empty">
             <span className="ac-empty__icon">

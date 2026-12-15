@@ -260,7 +260,7 @@ export default function AppearanceSoundPage() {
         </div>
 
         {/* Theme Action Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#070B16]/70 p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-background/70 p-3.5">
           <div className="text-xs text-text-secondary">
             <span className="font-semibold text-white">Draft Selection:</span>{" "}
             <span data-testid="selected-draft-theme">{ARENA_THEMES[currentSelectedTheme].name}</span>
@@ -438,7 +438,7 @@ export default function AppearanceSoundPage() {
                   type="checkbox"
                   checked={s.soundCategories[cat]}
                   onChange={(e) => update({ soundCategories: { ...s.soundCategories, [cat]: e.target.checked } })}
-                  className="h-4 w-4 accent-[#7568FF]"
+                  className="h-4 w-4 accent-primary"
                 />
                 {SOUND_LABELS[cat]}
               </label>
@@ -530,7 +530,7 @@ export default function AppearanceSoundPage() {
           label="Announcement Text Preview"
           hint="Spoken locally in this Admin browser only — creates no sale and never broadcasts to office TVs."
         >
-          <div className="space-y-3 rounded-xl border border-white/10 bg-[#070B16]/70 p-3.5" data-testid="voice-announcer-preview-box">
+          <div className="space-y-3 rounded-xl border border-white/10 bg-background/70 p-3.5" data-testid="voice-announcer-preview-box">
             <p className="font-heading text-sm font-bold text-white" data-testid="voice-announcement-preview-text">
               &ldquo;{formatSaleAnnouncement(testAgentName, s.voiceAnnouncerTemplate)}&rdquo;
             </p>
@@ -540,7 +540,7 @@ export default function AppearanceSoundPage() {
                 data-testid="voice-test-agent-select"
                 value={testAgentName}
                 onChange={(e) => setTestAgentName(e.target.value)}
-                className="rounded-xl border border-white/10 bg-[#0D1426] px-3 py-2 text-xs text-white focus:border-primary/60 focus:outline-none"
+                className="rounded-xl border border-white/10 bg-elevated px-3 py-2 text-xs text-white focus:border-primary/60 focus:outline-none"
               >
                 {voiceTestAgents.map((name) => (
                   <option key={name} value={name}>
