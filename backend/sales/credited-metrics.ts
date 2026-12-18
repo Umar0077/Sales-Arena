@@ -11,16 +11,18 @@ export interface CreditedTotal { validated: number; rawValidated: number }
  * Date endpoints are inclusive business dates, just like the public Arena requests.
  * Never fall back to raw counts when the database is unavailable.
  */
-export async function creditedMetrics(range: SalesRange, group: "all" | "user" | "state" = "all", db: Pool | null = getDbPool()) {
+export async function creditedMetrics(range: SalesRange, group: "all" | "user" | "state" | "hour" = "all", db: Pool | null = getDbPool()) {
   if (!db) throw new Error("Credited sales database is unavailable");
   const { timezone } = calendarFrom((await readArenaConfig(db)).values);
-  const key = group === "user" ? "UPPER(TRIM(user_code))" : group === "state" ? "UPPER(TRIM(state))" : "'all'::text";
+  // ROLLUP returns the same overall total and the uncapped hourly chart in one snapshot.
+  const hour = "EXTRACT(HOUR FROM validated_at AT TIME ZONE $3)";
+  const key = group === "hour" ? `COALESCE((${hour})::text, 'all')` : group === "user" ? "UPPER(TRIM(user_code))" : group === "state" ? "UPPER(TRIM(state))" : "'all'::text";
   const { rows } = await db.query(
     `SELECT ${key} AS key, SUM(${sqlCarrierWeight("carrier")}) AS credited, COUNT(*)::int AS raw
        FROM validated_sales WHERE status = 'validated'
        AND ($1::date IS NULL OR validated_at >= ($1::date::timestamp AT TIME ZONE $3))
        AND ($2::date IS NULL OR validated_at < (($2::date + 1)::timestamp AT TIME ZONE $3))
-       GROUP BY 1`,
+       GROUP BY ${group === "hour" ? `ROLLUP (${hour})` : "1"}`,
     [range.from || null, range.to || null, timezone],
   );
   return new Map<string, CreditedTotal>(rows.map((r) => [r.key, { validated: Number(r.credited), rawValidated: Number(r.raw) }]));

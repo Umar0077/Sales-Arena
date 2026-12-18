@@ -81,6 +81,8 @@ export function closerCode(agent: Pick<Agent, "id">): string {
 }
 
 export interface CloserRow {
+  /** Distinct validated cases. counts.validated remains the weighted ranking score. */
+  rawValidated?: number;
   agent: Agent;
   code: string;
   teamId: string;

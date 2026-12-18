@@ -83,6 +83,7 @@ export function mapClosersToCloserRows(closers: (SafeQuoteCloserItem & { rawVali
       agent,
       code: c.userCode || `CLS-${index + 1}`,
       teamId: agent.teamId,
+      rawValidated: c.rawValidated,
       counts,
       rate: c.closeRate,
       rank: c.rank > 0 ? c.rank : index + 1,

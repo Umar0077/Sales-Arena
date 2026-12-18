@@ -23,10 +23,13 @@ export async function GET(req: NextRequest) {
 
   try {
     const summary = await client.getSummary({ from, to }, bypass);
+    const hourly = Boolean(from && from === to && searchParams.get("hourly") === "true");
+    const totals = await creditedMetrics({ from, to }, hourly ? "hour" : "all");
     return NextResponse.json({
       ok: true,
       mode: "production",
-      data: withCredits(summary, (await creditedMetrics({ from, to })).get("all")),
+      data: withCredits(summary, totals.get("all")),
+      ...(hourly && { hourlyValidated: Array.from({ length: 24 }, (_, h) => totals.get(String(h))?.rawValidated ?? 0) }),
       isFilteredRange: Boolean(summary.range?.from && summary.range?.to),
     });
   } catch (err: unknown) {

@@ -1,7 +1,5 @@
 "use client";
 
-import { getValidatedSaleCredit } from "@/shared/sales/weighting";
-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { BadgeCheck, Send, Users, Target, TrendingUp, Flame, RefreshCw, AlertTriangle, Trophy, Clock } from "lucide-react";
@@ -17,7 +15,7 @@ import { cn } from "@/shared/utils";
 
 interface Summary {
   submitted: number;
-  validated: number;
+  rawValidated: number;
   activeClosers: number;
   closeRate: number;
   range: { from: string | null; to: string | null };
@@ -28,7 +26,7 @@ interface PeriodData {
   closers: CloserRow[];
   sales: Sale[];
   target: number | null;
-  trend: Array<{ label: string; sales: number }>;
+  trend: Array<{ label: string; sales: number | null }>;
   trendNote: string | null;
   fetchedAt: string;
 }
@@ -39,7 +37,6 @@ const TABS: Array<{ id: TargetPeriod; label: string }> = [
   { id: "month", label: "Monthly" },
 ];
 const WORD: Record<TargetPeriod, string> = { day: "today", week: "this week", month: "this month" };
-const RECENT_LIMIT = 50;
 
 async function getJson(url: string) {
   const res = await fetch(url, { cache: "no-store" });
@@ -69,38 +66,37 @@ async function loadPeriod(period: TargetPeriod, timezone: string, weekStartDay: 
   const range = getPeriodDateRange(period, { timezone, weekStartDay });
   const q = `from=${range.from}&to=${range.to}${fresh ? "&fresh=true" : ""}`;
   const [summaryJ, closersJ, salesJ, targetsJ] = await Promise.all([
-    getJson(`/api/arena/summary?${q}`),
+    getJson(`/api/arena/summary?${q}${period === "day" ? "&hourly=true" : ""}`),
     getJson(`/api/arena/closers?${q}`),
     getJson(`/api/arena/recent-sales?${q}`),
     adminApi<{ targets: Record<TargetPeriod, { target: number } | null> }>(`/api/admin/targets?${period}=${range.from}&limit=1`),
   ]);
   const sales: Sale[] = Array.isArray(salesJ.sales) ? salesJ.sales : [];
-  const validatedSales = sales.filter((s) => s.status === "approved");
+  if (!Number.isSafeInteger(summaryJ.data?.rawValidated)) throw new Error("Validated sale count unavailable");
+  const validatedSales = [...new Map(sales.filter(s => s.status === "approved").map(s => [s.id, s])).values()];
 
   let trend: PeriodData["trend"] = [];
   let trendNote: string | null = null;
   if (period === "day") {
-    const counts = new Array(24).fill(0);
-    for (const s of validatedSales) counts[hourIn(s.approvedAt ?? s.createdAt, timezone)] += getValidatedSaleCredit(s);
+    const counts: number[] = summaryJ.hourlyValidated;
     const now = hourIn(new Date().toISOString(), timezone);
     trend = counts.slice(0, now + 1).map((n, h) => ({ label: `${String(h).padStart(2, "0")}:00`, sales: n }));
-    if (sales.length >= RECENT_LIMIT) trendNote = `Based on the ${RECENT_LIMIT} most recent sales Safe Quote returns; earlier sales today are not included in this chart.`;
   } else {
     // One date-filtered summary per day: exact daily validated counts (no 50-row cap).
     const days = datesBetween(range.from, range.to);
     const perDay = await pool(days, 6, async (d) => {
       try {
         const j = await getJson(`/api/arena/summary?from=${d}&to=${d}`);
-        return Number(j.data?.validated ?? 0);
+        return Number.isSafeInteger(j.data?.rawValidated) ? j.data.rawValidated : null;
       } catch {
         return null;
       }
     });
     trend = days.map((d, i) => ({
       label: new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
-      sales: perDay[i] ?? 0,
+      sales: perDay[i],
     }));
-    if (perDay.some((v) => v === null)) trendNote = "Some days could not be loaded from Safe Quote and show as 0.";
+    if (perDay.some((v) => v === null)) trendNote = "Gaps indicate unavailable daily counts.";
   }
 
   return {
@@ -158,13 +154,13 @@ export default function AdminOverviewPage() {
   }, [salesRev, load]);
 
   const d = data[period];
-  const progress = targetProgress(d?.summary.validated ?? 0, d?.target ?? null);
+  const progress = targetProgress(d?.summary.rawValidated ?? 0, d?.target ?? null);
   const top = useMemo(() => (d?.closers ?? []).slice(0, 8), [d]);
 
   const cards = d
     ? [
         { label: `Submitted ${WORD[period]}`, value: d.summary.submitted.toLocaleString(), icon: Send, tone: "text-white", testId: "ov-submitted" },
-        { label: `Validated ${WORD[period]}`, value: d.summary.validated.toLocaleString(), icon: BadgeCheck, tone: "text-emerald-300", testId: "ov-validated" },
+        { label: `Validated ${WORD[period]}`, value: d.summary.rawValidated.toLocaleString(), icon: BadgeCheck, tone: "text-emerald-300", testId: "ov-validated" },
         { label: "Active closers", value: d.summary.activeClosers.toLocaleString(), icon: Users, tone: "text-white", testId: "ov-active" },
         { label: `${TABS.find((t) => t.id === period)!.label} target`, value: progress.target === null ? "Not set" : progress.target.toLocaleString(), icon: Target, tone: progress.target === null ? "text-text-muted" : "text-secondary", testId: "ov-target" },
         { label: "Completed", value: progress.completed.toLocaleString(), icon: TrendingUp, tone: "text-white", testId: "ov-completed" },
@@ -312,7 +308,7 @@ export default function AdminOverviewPage() {
                       <span className="w-6 text-center font-heading font-bold text-text-muted">{i + 1}</span>
                       <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{r.agent.name}</span>
                       <span className="text-xs text-text-muted tabular">{r.counts.submitted} sub</span>
-                      <span className="w-10 text-right font-heading font-bold text-emerald-300 tabular">{r.counts.validated}</span>
+                      <span className="w-10 text-right font-heading font-bold text-emerald-300 tabular" title={`Weighted Credits: ${r.counts.validated}`}>{r.rawValidated ?? "—"}</span>
                     </li>
                   ))}
                 </ol>
