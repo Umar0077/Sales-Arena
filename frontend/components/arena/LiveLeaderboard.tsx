@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, memo } from "react";
 import { motion, LayoutGroup } from "motion/react";
 import { Trophy, Crown } from "lucide-react";
+import { AgentEmoji } from "@/frontend/components/celebrations/AgentEmoji";
 import { useArenaStore } from "@/frontend/stores/arena-store";
 import { useSettingsStore } from "@/frontend/stores/settings-store";
 import { rankClosers, type CloserRow } from "@/shared/sales/leads";
@@ -198,15 +199,17 @@ export const LiveLeaderboard = memo(function LiveLeaderboard({ period = "day", c
                 }
               >
                 {medal && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r-full" style={{ background: medal.bar, boxShadow: `0 0 10px ${medal.glow}` }} aria-hidden />}
-                {/* Rank */}
-                <span
-                  className={cn(
-                    "grid h-8 w-8 place-items-center rounded-full font-heading text-sm font-extrabold tabular",
-                    !medal && "bg-white/[0.06] text-text-secondary",
-                  )}
-                  style={medal ? { background: medal.bg, color: medal.text, boxShadow: `0 0 14px ${medal.glow}` } : undefined}
-                >
-                  {r.rank}
+                <span className="relative h-9 w-9">
+                  <AgentEmoji agentId={r.agent.userCode || r.code || r.agent.id} name={r.agent.name} className="peer absolute inset-0 h-full w-full object-contain" />
+                  <span
+                    className={cn(
+                      "absolute grid h-8 w-8 place-items-center rounded-full font-heading text-sm font-extrabold tabular peer-first:-bottom-1 peer-first:-right-1 peer-first:h-[18px] peer-first:w-[18px] peer-first:text-[10px]",
+                      !medal && "bg-white/[0.06] text-text-secondary peer-first:bg-[#233650]",
+                    )}
+                    style={medal ? { background: medal.bg, color: medal.text, boxShadow: `0 0 14px ${medal.glow}` } : undefined}
+                  >
+                    {r.rank}
+                  </span>
                 </span>
 
                 {/* Closer */}

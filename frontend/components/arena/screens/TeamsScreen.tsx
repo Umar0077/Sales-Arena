@@ -1,5 +1,6 @@
 "use client";
 import { TeamTargetProgress } from "@/frontend/components/arena/teams/TeamTargetProgress";
+import { AgentEmoji } from "@/frontend/components/celebrations/AgentEmoji";
 
 import { useArenaTheme } from "@/frontend/theme/arena-theme";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -744,6 +745,7 @@ function MemberRow({ m, team, fresh, animate }: { m: RankedMember; team: RankedT
       >
         {m.rank}
       </span>
+      <AgentEmoji agentId={m.userCode} name={m.name} className="h-9 w-9 shrink-0 object-contain min-[1800px]:h-12 min-[1800px]:w-12" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className={cn("truncate text-sm font-semibold min-[1800px]:text-lg", m.validated > 0 ? "text-white" : "")} title={m.name}>{m.name}</span>
@@ -830,7 +832,7 @@ function Performer({ p, big, animate }: { p: TopPerformer; big?: boolean; animat
           style={{ background: `radial-gradient(circle at 35% 30%, ${p.teamColor}66, ${p.teamColor}22)`, boxShadow: `0 0 0 2px ${m.color}, 0 0 16px ${m.glow}` }}
           aria-hidden
         >
-          {initials(p.name)}
+          <AgentEmoji agentId={p.userCode} name={p.name} className="h-full w-full rounded-full object-contain" fallback={initials(p.name)} />
         </span>
         <span className="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full font-heading text-[10px] font-extrabold text-[#0B1122] min-[1800px]:h-6 min-[1800px]:w-6 min-[1800px]:text-xs" style={{ background: m.color }}>{p.rank}</span>
         {big && <Crown className="absolute -top-3 left-1/2 h-5 w-5 -translate-x-1/2 text-gold drop-shadow-[0_0_8px_rgba(245,196,81,0.9)]" aria-label="Top performer" />}

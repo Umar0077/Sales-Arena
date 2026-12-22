@@ -1,6 +1,7 @@
 "use client";
 
 import { memo } from "react";
+import { AgentEmoji } from "@/frontend/components/celebrations/AgentEmoji";
 import { motion, LayoutGroup } from "motion/react";
 import { Crown, Trophy, Medal, Users } from "lucide-react";
 import type { CloserRow } from "@/shared/sales/leads";
@@ -152,11 +153,14 @@ export const TopPerformersPodium = memo(function TopPerformersPodium({
                     <motion.div animate={champ && animate ? { y: [0, -4, 0] } : undefined} transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }} className="mb-1">
                       <Icon className={cn(champ ? "h-7 w-7" : "h-6 w-6")} style={{ color: p.color, filter: `drop-shadow(0 0 10px ${p.glow})` }} />
                     </motion.div>
-                    <div
-                      className={cn("grid place-items-center rounded-2xl font-heading font-extrabold", champ && !compact ? "h-14 w-14 text-2xl" : "h-12 w-12 text-xl")}
-                      style={{ background: p.grad, color: "#1A1206", boxShadow: isChristmas ? `0 0 22px ${p.glow}` : `inset 0 1px 0 rgba(255,255,255,0.6), inset 0 -3px 0 rgba(0,0,0,0.22), 0 6px 14px -4px ${p.glow}` }}
-                    >
-                      {idx + 1}
+                    <div className={cn("relative", champ && !compact ? "h-14 w-14" : "h-12 w-12")}>
+                      <AgentEmoji agentId={r.agent.userCode || r.code || r.agent.id} name={r.agent.name} className="peer absolute inset-0 h-full w-full object-contain" />
+                      <div
+                        className={cn("absolute inset-0 grid origin-bottom-right place-items-center rounded-2xl font-heading font-extrabold peer-first:translate-x-2 peer-first:scale-50 peer-first:rounded-full", champ && !compact ? "text-2xl" : "text-xl")}
+                        style={{ background: p.grad, color: "#1A1206", boxShadow: isChristmas ? `0 0 22px ${p.glow}` : `inset 0 1px 0 rgba(255,255,255,0.6), inset 0 -3px 0 rgba(0,0,0,0.22), 0 6px 14px -4px ${p.glow}` }}
+                      >
+                        {idx + 1}
+                      </div>
                     </div>
                   </div>
 

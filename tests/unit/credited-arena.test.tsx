@@ -19,6 +19,13 @@ import { PeriodScreen } from "@/frontend/components/arena/screens/PeriodScreen";
 import { computeArenaStatistics } from "@/frontend/features/sales/stats";
 import { targetProgress } from "@/shared/live/targets";
 
+// Supply assigned portraits during server rendering, where the lookup effect cannot run.
+vi.mock("@/frontend/components/celebrations/AgentEmoji", async (original) => {
+  const { AgentEmoji } = await original<typeof import("@/frontend/components/celebrations/AgentEmoji")>();
+  return { AgentEmoji: (props: React.ComponentProps<typeof AgentEmoji>) =>
+    <AgentEmoji {...props} url={`/api/arena/agent-emojis/${props.agentId}`} /> };
+});
+
 const mocks = vi.hoisted(() => ({ query: vi.fn(), getSummary: vi.fn(), getClosers: vi.fn(), getStates: vi.fn(), teams: null as TeamStandings | null }));
 vi.mock("@/frontend/hooks/use-team-standings", () => ({ useTeamStandings: () => ({ data: mocks.teams, status: "ok" }) }));
 vi.mock("@/database/client", () => ({ getDbPool: () => ({ query: mocks.query }) }));
@@ -57,6 +64,7 @@ describe("Mansoor Arshad: Aetna + Corebridge = 1.5 credits / 2 leads = 75%", () 
     const board = renderToStaticMarkup(<LiveLeaderboard period={period} />);
     const podium = renderToStaticMarkup(<TopPerformersPodium rows={closers.closers} title="Top 3" subtitle="Credited sales" />);
     for (const html of [board, podium]) {
+      expect(html).toContain('/api/arena/agent-emojis/CLS-MANSOOR');
       expect(html).toContain("Mansoor Arshad");
       expect(html).toContain(">1.5<");
       expect(html).toContain("75%");
@@ -76,6 +84,7 @@ describe("Mansoor Arshad: Aetna + Corebridge = 1.5 credits / 2 leads = 75%", () 
       .map((team) => ({ ...team, rawValidated: 2 }));
     mocks.teams = { period, from: "2026-11-16", to: "2026-11-16", label: "Test period", teams, top: topPerformers(teams), leaderTeamId: "sigma", attribution: "", generatedAt: "" };
     const teamsHtml = renderToStaticMarkup(<TeamsScreen />);
+    expect(teamsHtml.match(/alt="Mansoor Arshad emoji"/g)?.length).toBeGreaterThanOrEqual(2);
     expect(teamsHtml).toMatch(/data-testid="team-validated" data-value="2"><span>2<\/span>/);
     expect(teamsHtml).toMatch(/data-testid="member-validated">1.5</);
   });
