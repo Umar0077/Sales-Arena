@@ -9,7 +9,6 @@ import { arenaBus } from "@/frontend/events/bus";
 import { AgentEmoji } from "@/frontend/components/celebrations/AgentEmoji";
 import { useSpinBoardStore } from "@/frontend/stores/spin-board-store";
 import { useRewardsStore } from "@/frontend/stores/rewards-store";
-import { useArenaTheme } from "@/frontend/theme/arena-theme";
 import type { PeriodMetrics } from "@/shared/mock-api/schema";
 export interface NewsItem {
     id: string;
@@ -42,7 +41,6 @@ export function TickerStrip({ items, speed = 45, preview = false }: {
     preview?: boolean;
 }) {
     const reduced = useSettingsStore(s => s.motion === "reduced");
-    const { isChristmas } = useArenaTheme();
     const stripRef = useRef<HTMLElement>(null);
     const copyRef = useRef<HTMLDivElement>(null);
     const [measuredWidth, setMeasuredWidth] = useState(0);
@@ -72,7 +70,7 @@ export function TickerStrip({ items, speed = 45, preview = false }: {
     }, [preview]);
     const width = items.reduce((n, i) => n + i.text.length * 11 + 70, 0);
     return <aside ref={stripRef} data-reduced-motion={reduced || undefined} className={preview ? "arena-ticker arena-ticker-preview" : "arena-ticker"} data-testid="live-ticker" aria-label={preview ? "Sample ticker preview" : "Live Arena news"}>
-    <b>{preview ? "SAMPLE PREVIEW" : "LIVE ARENA"}</b><div className="arena-ticker-window" tabIndex={0} role="region" aria-label="Live arena ticker"><div className="arena-ticker-track" style={{ animationName: reduced ? "none" : undefined, animationDuration: `${Math.max(20, (isChristmas && measuredWidth > 0 ? measuredWidth : width) / speed)}s` }}>
+    <b>{preview ? "SAMPLE PREVIEW" : "LIVE ARENA"}</b><div className="arena-ticker-window" tabIndex={0} role="region" aria-label="Live arena ticker"><div className="arena-ticker-track" style={{ animationName: reduced ? "none" : undefined, animationDuration: `${Math.max(20, (measuredWidth || width) / speed)}s` }}>
     {[0, 1].map(copy => <div ref={copy === 0 ? copyRef : undefined} className="arena-ticker-copy" key={copy} aria-hidden={copy === 1}>{items.map(item => <span key={item.id}>{item.agentId && <AgentEmoji agentId={item.agentId} name={item.name || "Agent"} className="ticker-emoji"/>}{item.text}</span>)}</div>)}
     </div></div></aside>;
 }
