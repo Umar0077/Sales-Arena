@@ -3,7 +3,7 @@
 import { saveSettings } from "@/frontend/admin/global-settings";
 import { useArenaStore } from "@/frontend/stores/arena-store";
 import { useSettingsStore } from "@/frontend/stores/settings-store";
-import { Section, Toggle, Range, Choice, SelectField } from "@/frontend/components/admin/ui";
+import { Section, Toggle, Choice, SelectField } from "@/frontend/components/admin/ui";
 import { LiveLeaderboard } from "@/frontend/components/arena/LiveLeaderboard";
 import type { LeaderboardPeriod } from "@/shared/types";
 
@@ -17,7 +17,7 @@ export default function LeaderboardSettingsPage() {
       <div className="space-y-6">
         <Section title="Leaderboard on the Live Arena" description="The leaderboard sits on the right of the Live Arena display.">
           <Toggle label="Show leaderboard" checked={s.leaderboardVisible} onChange={(v) => update({ leaderboardVisible: v })} />
-          <Range label="Closers shown" value={s.leaderboardCount} min={3} max={15} onChange={(v) => update({ leaderboardCount: v })} />
+          <p className="text-sm text-text-muted">All eligible closers are shown. Scroll to see the full ranking.</p>
           <Choice
             label="Size"
             value={s.leaderboardSize}

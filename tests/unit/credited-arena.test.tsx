@@ -18,6 +18,7 @@ import { KpiBar } from "@/frontend/components/arena/KpiBar";
 import { PeriodScreen } from "@/frontend/components/arena/screens/PeriodScreen";
 import { computeArenaStatistics } from "@/frontend/features/sales/stats";
 import { targetProgress } from "@/shared/live/targets";
+import { mapClosersToCloserRows } from "@/backend/safequote/mapper";
 
 // Supply assigned portraits during server rendering, where the lookup effect cannot run.
 vi.mock("@/frontend/components/celebrations/AgentEmoji", async (original) => {
@@ -49,6 +50,25 @@ beforeEach(() => {
 });
 
 const request = (path: string, range: string) => new NextRequest("http://arena.test/api/arena/" + path + range);
+it.each(["day", "week", "month"] as const)("renders all 30 eligible %s closers with the last agent's stats and portrait", (period) => {
+  const closers = mapClosersToCloserRows(Array.from({length: 30}, (_, i) =>
+    SafeQuoteCloserItemSchema.parse({userCode: `CLS-${i+1}`, name: `Agent ${i+1}`, rank: i+1, submitted: 40, validated: 30-i, closeRate: (30-i)*2.5})
+  ));
+  closers[29].counts.validated = 0.5;
+  closers[29].rate = 1.25;
+  useArenaStore.getState().setDataSourceMode("production");
+  useArenaStore.getState().setPeriodMetrics(period, {summary: null, closers});
+  const html = renderToStaticMarkup(period === "day" ? <LiveLeaderboard/> : <PeriodScreen kind={period === "week" ? "weekly" : "monthly"}/>);
+  const board = html.split('data-testid="closer-rows"')[1].split("</ol>")[0];
+  expect(board.match(/data-code=/g)).toHaveLength(30);
+  const last = board.split('data-code="CLS-30"')[1];
+  expect(last).toContain("Agent 30");
+  expect(last).toContain("/api/arena/agent-emojis/CLS-30");
+  expect(last).toContain('data-col="submitted">40<');
+  expect(last).toContain('data-col="validated">0.5<');
+  expect(last).toContain("1%");
+  expect(html).toContain("30 closers");
+});
 describe("Mansoor Arshad: Aetna + Corebridge = 1.5 credits / 2 leads = 75%", () => {
   it.each(["day", "week", "month"] as const)("preserves API fractions through the %s store, leaderboard, podium and KPI rendering", async (period) => {
     const range = "?from=2026-11-16&to=2026-11-16&fresh=true";

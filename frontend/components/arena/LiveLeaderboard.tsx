@@ -72,18 +72,16 @@ export function usePeriodInfo(period: RewardPeriod) {
 }
 
 /** Top closers for a period, using the admin's leaderboard filters. Same data as everything else. */
-export function useCloserRows(period: RewardPeriod = "day", countOverride?: number): CloserRow[] {
+export function useCloserRows(period: RewardPeriod = "day", limit?: number): CloserRow[] {
   const dataSourceMode = useArenaStore((s) => s.dataSourceMode);
   const periodMetrics = useArenaStore((s) => s.periodMetrics);
   const sales = useArenaStore((s) => s.sales);
   const agents = useArenaStore((s) => s.agents);
   const history = useArenaStore((s) => s.history);
   const historySubmitted = useArenaStore((s) => s.historySubmitted);
-  const settingsCount = useSettingsStore((s) => s.leaderboardCount);
   const teamId = useSettingsStore((s) => s.leaderboardTeamId);
   const campaignId = useSettingsStore((s) => s.leaderboardCampaignId);
   const { daysBack } = usePeriodInfo(period);
-  const count = countOverride ?? settingsCount;
 
   return useMemo(() => {
     // In production mode with live Safe Quote data, use verified period closers
@@ -91,22 +89,20 @@ export function useCloserRows(period: RewardPeriod = "day", countOverride?: numb
       let rows = periodMetrics[period].closers;
       // FE campaign: no team structure, so no team filter.
       if (campaignId) rows = rows.filter((r) => matchesLeaderboardCampaign(campaignId, r.agent.campaignId));
-      return rows.slice(0, Math.max(3, Math.min(15, count)));
+      return limit === undefined ? rows : rows.slice(0, limit);
     }
 
     // In demo mode or fallback, compute from store sales and history
-    return rankClosers({ agents, sales, history, historySubmitted }, { teamId, campaignId, daysBack, limit: Math.max(3, Math.min(15, count)) });
-  }, [dataSourceMode, periodMetrics, period, agents, sales, history, historySubmitted, count, teamId, campaignId, daysBack]);
+    return rankClosers({ agents, sales, history, historySubmitted }, { teamId, campaignId, daysBack, limit });
+  }, [dataSourceMode, periodMetrics, period, agents, sales, history, historySubmitted, limit, teamId, campaignId, daysBack]);
 }
 
-export const LiveLeaderboard = memo(function LiveLeaderboard({ period = "day", count: countOverride }: { period?: RewardPeriod; count?: number } = {}) {
-  const rows = useCloserRows(period, countOverride);
+export const LiveLeaderboard = memo(function LiveLeaderboard({ period = "day" }: { period?: RewardPeriod } = {}) {
+  const rows = useCloserRows(period);
   const info = usePeriodInfo(period);
   const animate = useSettingsStore((s) => s.leaderboardAnimations);
   const size = useSettingsStore((s) => s.leaderboardSize);
   const style = useSettingsStore((s) => s.topPerformerStyle);
-  const settingsCount = useSettingsStore((s) => s.leaderboardCount);
-  const count = countOverride ?? settingsCount;
   const medals = style !== "minimal";
   const compact = size === "compact";
   const listRef = useRef<HTMLOListElement | null>(null);
@@ -141,7 +137,7 @@ export const LiveLeaderboard = memo(function LiveLeaderboard({ period = "day", c
           </div>
           <div className="min-w-0">
             <h2 className="font-heading text-base font-extrabold leading-tight text-white @[32rem]:truncate @[32rem]:text-lg">Top Performer Leaderboard</h2>
-            <p className="truncate text-xs text-white/75">Top {count} closers by validated leads, then submissions</p>
+            <p className="truncate text-xs text-white/75">{rows.length} {rows.length === 1 ? "closer" : "closers"} · Ranked by validated leads, then submissions</p>
           </div>
         </div>
         <span
