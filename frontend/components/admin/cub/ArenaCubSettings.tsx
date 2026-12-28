@@ -10,11 +10,13 @@ import { adminApi } from "@/frontend/components/admin/admin-api";
 import { useSettingsStore } from "@/frontend/stores/settings-store";
 import { Section, Toggle, Range, Choice, Field, inputClass, GhostButton, PrimaryButton } from "@/frontend/components/admin/ui";
 import { CubPlayer, type CubPlayerHandle } from "@/frontend/components/cub/CubPlayer";
+import { CubCharacter, CUB_ASPECT } from "@/frontend/components/cub/CubCharacter";
 import type { CubMotion } from "@/frontend/components/cub/CubStage";
 import { CubDirector, type CubView } from "@/frontend/cub/director";
-import type { ArenaCubConfig, CubDialogue, CubScreen } from "@/shared/cub/config";
+import type { ArenaCubConfig, CubAge, CubDialogue, CubScreen } from "@/shared/cub/config";
+import { useCubAge } from "@/frontend/cub/use-cub-age";
 import { CUB_ACTION_LABEL, CUB_EMOTIONS, CUB_MOVES, CUB_TRICKS, type CubAction, type CubCommandName, type CubTarget } from "@/shared/cub/actions";
-import { charHeight } from "@/frontend/cub/motion";
+import { charHeight, YOUNG_TIGER_SCALE } from "@/frontend/cub/motion";
 import { cn } from "@/shared/utils";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -35,6 +37,10 @@ const DIALOGUE: Array<{ k: CubDialogue; label: string }> = [
 ];
 const PREVIEW_VISIBLE_KEY = "sales-arena:cub-preview-visible";
 const GREET_COOLDOWN_S = 15;
+const AGES = [
+  { value: "baby", label: "Baby cub" },
+  { value: "young", label: "Young tiger" },
+] as const;
 /** Wall clock, read only from event handlers and timers. */
 const clock = () => Date.now();
 
@@ -136,6 +142,13 @@ export function ArenaCubSettings() {
         description="Automatic behaviour on permitted Live Arena screens: fed by genuine validated sales, celebrates real bonus awards, gets playfully hungry when sales go quiet. It only reads sales and awards; it never creates or changes them."
       >
         <Toggle label="Arena Cub features" hint="Feature switch. Public screens also need “Allow on Live Arena”." checked={cub.enabled} onChange={(v) => set({ enabled: v })} />
+        <Choice
+          label="Live mascot age"
+          hint="Auto switches to Young tiger at midnight on January 1, 2027 (PKT). Choosing a specific age keeps it on all enabled screens."
+          value={cub.ageMode ?? "auto"}
+          options={[{ value: "auto", label: "Auto" }, ...AGES]}
+          onChange={(ageMode) => set({ ageMode })}
+        />
         <Field label="Show on" hint="Spin & Win is off by default.">
           <div className="flex flex-wrap gap-2">
             {SCREENS.map(({ k, label }) => (
@@ -349,12 +362,41 @@ function PreviewStatusBadge() {
 
 // ---------------------------------------------------------------- private preview studio
 
+function AgeComparison({ motion }: { motion: CubMotion }) {
+  return (
+    <div className="mx-auto grid h-full max-w-3xl grid-cols-2 divide-x divide-white/10" data-testid="cub-age-comparison">
+      {AGES.map(({ value, label }) => (
+        <div key={value} className="flex min-w-0 flex-col items-center justify-center gap-3 pb-6">
+          <div className="flex w-full max-w-[320px] items-end justify-center" style={{ aspectRatio: 1 / CUB_ASPECT }}>
+            <div
+              className="cub"
+              data-pose="idle"
+              data-motion={motion}
+              style={{ width: value === "young" ? "100%" : `${100 / YOUNG_TIGER_SCALE}%`, aspectRatio: 1 / CUB_ASPECT }}
+            >
+              <CubCharacter age={value} />
+            </div>
+          </div>
+          <div className="text-center">
+            <p className="font-heading text-lg font-bold text-white">{label}</p>
+            <p className="text-xs text-gold">{value === "baby" ? "Through Dec 31, 2026" : "From Jan 1, 2027"}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Admin-only: plays everything locally in this browser. No request is sent, nothing is stored or
  * broadcast, and no sale, award or spin is created. Works even while the Live Arena permission is OFF.
  */
 function PreviewStudio({ cfg, set }: { cfg: ArenaCubConfig; set: (p: Partial<ArenaCubConfig>) => void }) {
   const [visible, setVisible] = usePreviewVisible();
+  const [previewAge, setPreviewAge] = useState<"live" | "compare" | CubAge>("live");
+  const liveAge = useCubAge(cfg.ageMode);
+  const compare = previewAge === "compare";
+  const age = previewAge === "live" || compare ? liveAge : previewAge;
   const [view, setView] = useState<CubView | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<CubPlayerHandle | null>(null);
@@ -386,7 +428,7 @@ function PreviewStudio({ cfg, set }: { cfg: ArenaCubConfig; set: (p: Partial<Are
   const play = (action: CubAction) => dRef.current?.push({ kind: "command", id: `preview-${Date.now()}-${seq.current++}`, action });
   const motion: CubMotion = cfg.reducedMotion === "always" ? "reduced" : cfg.performance === "lite" ? "lite" : "full";
   const btn = "px-3 py-2 text-xs";
-  const height1080 = charHeight(cfg, { w: 1920, h: 1080 });
+  const height1080 = charHeight(cfg, { w: 1920, h: 1080 }, liveAge);
 
   return (
     <Section
@@ -404,15 +446,24 @@ function PreviewStudio({ cfg, set }: { cfg: ArenaCubConfig; set: (p: Partial<Are
         )
       }
     >
+      <Choice
+        label="Preview mascot age"
+        hint="Preview only. In Auto, the cub grows at midnight PKT on January 1, 2027."
+        value={previewAge}
+        options={[{ value: "live", label: "Use live setting" }, ...AGES, { value: "compare", label: "Compare both" }]}
+        onChange={setPreviewAge}
+      />
       <div
         ref={boxRef}
         data-testid="cub-preview-stage"
         className="relative h-[440px] overflow-hidden rounded-2xl border border-white/[0.07] bg-[radial-gradient(ellipse_at_50%_95%,rgba(212,175,55,0.28),transparent_60%),linear-gradient(180deg,#0B1124,#070B16)]"
       >
-        <span className="absolute left-3 top-3 rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">Preview · scaled stage</span>
-        {visible && view && (
+        <span className="absolute left-3 top-3 rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">Preview · {compare ? "Auto schedule" : age === "young" ? "Young tiger" : "Baby cub"}</span>
+        {visible && compare && <AgeComparison motion={motion} />}
+        {visible && !compare && view && (
           <CubPlayer
             view={view}
+            age={age}
             cfg={cfg}
             frame="box"
             boxRef={boxRef}
@@ -426,11 +477,11 @@ function PreviewStudio({ cfg, set }: { cfg: ArenaCubConfig; set: (p: Partial<Are
         {!visible && <p className="absolute inset-0 grid place-items-center text-sm text-text-muted">Admin preview hidden.</p>}
       </div>
       <p className="text-xs text-text-muted" data-testid="cub-preview-state">
-        Showing: {view?.pose ?? "—"}
-        {view?.command ? ` (${CUB_ACTION_LABEL[view.command.action]})` : ""}
+        {compare ? "Select one age to try movements and reactions." : `Showing: ${view?.pose ?? "—"}`}
+        {!compare && view?.command ? ` (${CUB_ACTION_LABEL[view.command.action]})` : ""}
       </p>
 
-      <div className="space-y-3">
+      <div className="space-y-3" hidden={compare}>
         <ButtonRow title="Greeting & emotions">
           <GhostButton className={btn} onClick={() => play("greet")}>Preview Greeting</GhostButton>
           <GhostButton className={btn} onClick={() => dRef.current?.push({ kind: "intro" })}>Preview Intro</GhostButton>
@@ -457,7 +508,7 @@ function PreviewStudio({ cfg, set }: { cfg: ArenaCubConfig; set: (p: Partial<Are
         <ButtonRow title="Utility">
           <GhostButton className={btn} onClick={() => dRef.current?.utility("home")}>Preview Return Home</GhostButton>
           <GhostButton className={btn} onClick={() => dRef.current?.utility("stop")}>Preview Stop Animation</GhostButton>
-          <GhostButton className={btn} onClick={() => dRef.current?.utility("reset")}>Reset Preview</GhostButton>
+          <GhostButton className={btn} onClick={() => { setPreviewAge("live"); dRef.current?.utility("reset"); }}>Reset Preview</GhostButton>
         </ButtonRow>
       </div>
 
@@ -465,7 +516,7 @@ function PreviewStudio({ cfg, set }: { cfg: ArenaCubConfig; set: (p: Partial<Are
         <p className="text-xs text-text-muted">Size and home position are saved settings: they apply to the Live Arena too (when allowed).</p>
         <Choice
           label="Mascot size"
-          hint={`About ${height1080}px tall on a 1920×1080 display; scales with each screen.`}
+          hint={`About ${height1080}px tall at the live age on a 1920×1080 display. Scales with each screen.`}
           value={cfg.sizePreset}
           options={[
             { value: "small", label: "Small" },

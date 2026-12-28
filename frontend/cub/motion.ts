@@ -1,4 +1,4 @@
-import type { ArenaCubConfig } from "@/shared/cub/config";
+import type { ArenaCubConfig, CubAge } from "@/shared/cub/config";
 import type { CubMoveAction } from "@/shared/cub/actions";
 
 /**
@@ -12,6 +12,7 @@ export const BOX_ASPECT = 310 / 280; // height / width of the SVG box
 
 /** Character height at 1080p for each preset (scaled with the screen height). */
 export const SIZE_PRESETS = { small: 170, medium: 240, large: 310, xl: 400 } as const;
+export const YOUNG_TIGER_SCALE = 1.14;
 
 export interface Bounds {
   w: number;
@@ -23,11 +24,12 @@ export interface Bounds {
 }
 
 /** Character height in px for these bounds (sharp vector art: any size renders crisply). */
-export function charHeight(cfg: Pick<ArenaCubConfig, "sizePreset" | "size">, b: Pick<Bounds, "w" | "h">): number {
+export function charHeight(cfg: Pick<ArenaCubConfig, "sizePreset" | "size">, b: Pick<Bounds, "w" | "h">, age: CubAge = "baby"): number {
   const base = cfg.sizePreset === "custom" ? cfg.size : SIZE_PRESETS[cfg.sizePreset] ?? SIZE_PRESETS.large;
   const scale = Math.min(1.3, Math.max(0.5, b.h / 1080));
   // Never more than ~45% of the screen height or ~55% of a narrow screen's width.
-  return Math.round(Math.max(70, Math.min(base * scale, b.h * 0.45, b.w * 0.55)));
+  const growth = age === "young" ? YOUNG_TIGER_SCALE : 1;
+  return Math.round(Math.max(70, Math.min(base * scale * growth, b.h * 0.45, b.w * 0.55)));
 }
 
 export function boxFor(charH: number) {
@@ -44,8 +46,8 @@ export interface Home {
 }
 
 /** Home position (top-left of the component box) inside the bounds; the character always stays fully visible. */
-export function homeFor(cfg: Pick<ArenaCubConfig, "sizePreset" | "size" | "position" | "homeX" | "homeY">, b: Bounds): Home {
-  const charH = charHeight(cfg, b);
+export function homeFor(cfg: Pick<ArenaCubConfig, "sizePreset" | "size" | "position" | "homeX" | "homeY">, b: Bounds, age: CubAge = "baby"): Home {
+  const charH = charHeight(cfg, b, age);
   const box = boxFor(charH);
   const cw = box.w * (CHAR_BOX.x1 - CHAR_BOX.x0);
   const margin = Math.max(8, Math.round(b.w * 0.012));

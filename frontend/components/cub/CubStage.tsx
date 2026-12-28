@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import "./arena-cub.css";
 import { CubCharacter, CUB_ASPECT } from "./CubCharacter";
 import type { CubPose } from "@/frontend/cub/machine";
+import type { CubAge } from "@/shared/cub/config";
 
 export type CubMotion = "full" | "lite" | "reduced";
 export interface CubBubble {
@@ -14,6 +15,7 @@ export interface CubBubble {
 }
 
 export interface CubStageProps {
+  age?: CubAge;
   sale?: import("@/frontend/cub/machine").CubSale;
   pose: CubPose;
   /** "reminder" while a reminder performance plays on top of a mood. */
@@ -58,7 +60,7 @@ function burst(kind: "feeding" | "bonus") {
   return out;
 }
 
-export function CubStage({ sale, pose, act = null, playKey, size, motion, paused = false, amp = 1, durations = {}, bubble, particles = true, logo, testId = "arena-cub", move = null, dir = 1, cycle = 0.42, hops = false, bubbleScale = 1 }: CubStageProps) {
+export function CubStage({ age, sale, pose, act = null, playKey, size, motion, paused = false, amp = 1, durations = {}, bubble, particles = true, logo, testId = "arena-cub", move = null, dir = 1, cycle = 0.42, hops = false, bubbleScale = 1 }: CubStageProps) {
   const fx = useMemo(() => (pose === "feeding" || pose === "bonus" ? burst(pose) : null), [pose]);
   const fxDelay = pose === "feeding" ? (durations.feed ?? 5) * 0.6 : (durations.bonus ?? 6) * 0.12;
   const style = {
@@ -76,7 +78,7 @@ export function CubStage({ sale, pose, act = null, playKey, size, motion, paused
 
   return (
     <div className="cub" data-testid={testId} data-banner={sale ? "true" : undefined} data-pose={pose} data-act={act ?? undefined} data-motion={motion} data-paused={paused ? "true" : undefined} data-move={move ?? undefined} data-dir={dir} data-hops={hops ? "true" : undefined} style={style} key={playKey}>
-      <CubCharacter logo={logo} sale={sale} />
+      <CubCharacter age={age} logo={logo} sale={sale} />
       {fx && particles && motion !== "reduced" && (
         <div className="cub-fx" aria-hidden="true">
           {fx.map((p, i) => (

@@ -9,6 +9,7 @@ export type CubIntroFrequency = "every_load" | "hourly" | "daily" | "off";
 /** Home position. "auto" is the legacy value (same as bottom-right). */
 export type CubPosition = "auto" | "bottom-right" | "bottom-left" | "bottom-center" | "custom";
 export type CubSizePreset = "small" | "medium" | "large" | "xl" | "custom";
+export type CubAge = "baby" | "young";
 export type CubIntensity = "calm" | "standard" | "lively";
 export type CubPerformance = "auto" | "full" | "lite";
 export type CubReducedMotion = "system" | "always";
@@ -48,6 +49,8 @@ export interface ArenaCubConfig {
   activeEnd: string;
   /** Weekdays with active hours (0 = Sunday … 6 = Saturday). */
   activeDays: number[];
+  /** Auto follows the mascot's birthday. Manual ages stay fixed. */
+  ageMode: "auto" | CubAge;
   /** Size preset; character height at 1080p, scaled with the screen. */
   sizePreset: CubSizePreset;
   /** Custom character height in px at 1080p (used when sizePreset is "custom"). */
@@ -91,6 +94,7 @@ export const DEFAULT_CUB: ArenaCubConfig = {
   activeStart: "09:00",
   activeEnd: "21:00",
   activeDays: [1, 2, 3, 4, 5, 6],
+  ageMode: "auto",
   sizePreset: "large",
   size: 300,
   position: "bottom-right",
@@ -173,6 +177,7 @@ export function validateCub(input: unknown, base: ArenaCubConfig = DEFAULT_CUB, 
     activeStart: b.activeStart,
     activeEnd: b.activeEnd,
     activeDays: [...b.activeDays],
+    ageMode: pick(o, "ageMode", b.ageMode, ["auto", "baby", "young"] as const),
     sizePreset: pick(o, "sizePreset", b.sizePreset, ["small", "medium", "large", "xl", "custom"] as const),
     size: num(o, "size", b.size, 90, 450),
     position: pick(o, "position", b.position, ["auto", "bottom-right", "bottom-left", "bottom-center", "custom"] as const),

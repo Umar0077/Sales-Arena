@@ -4,6 +4,8 @@ import { AgentEmoji } from "@/frontend/components/celebrations/AgentEmoji";
 import type { CubSale } from "@/frontend/cub/machine";
 import { useId } from "react";
 import { useArenaTheme } from "@/frontend/theme/arena-theme";
+import { useCubAge } from "@/frontend/cub/use-cub-age";
+import type { CubAge } from "@/shared/cub/config";
 
 /**
  * Arena Cub: one rigged vector character (layered SVG). Every state animates the SAME parts with CSS
@@ -18,7 +20,9 @@ export const CUB_ASPECT = 310 / 280;
 
 const FUR_STRIPE = "#2A1A12";
 
-export function CubCharacter({ logo = "/brand/logo-mark.webp", santa, sale }: { logo?: string; santa?: boolean; sale?: CubSale }) {
+export function CubCharacter({ logo = "/brand/logo-mark.webp", santa, sale, age }: { logo?: string; santa?: boolean; sale?: CubSale; age?: CubAge }) {
+  const stage = useCubAge(age);
+  const young = stage === "young";
   const { isChristmas, christmasSantaCub } = useArenaTheme();
   const isSanta = santa ?? (isChristmas && christmasSantaCub);
   const raw = useId();
@@ -27,7 +31,7 @@ export function CubCharacter({ logo = "/brand/logo-mark.webp", santa, sale }: { 
   const url = (n: string) => `url(#${id(n)})`;
 
   return (
-    <svg viewBox={CUB_VIEWBOX} className="cub-svg" data-santa={isSanta ? "true" : undefined} aria-hidden={sale ? undefined : true} focusable="false">
+    <svg viewBox={CUB_VIEWBOX} className="cub-svg" data-age={stage} data-santa={isSanta ? "true" : undefined} aria-hidden={sale ? undefined : true} focusable="false">
       <defs>
         <radialGradient id={id("fur")} cx="45%" cy="32%" r="75%">
           <stop offset="0%" stopColor="#FFC06A" />
@@ -216,9 +220,14 @@ export function CubCharacter({ logo = "/brand/logo-mark.webp", santa, sale }: { 
 
             {/* head */}
             <path
-              d="M64 108 C 58 72, 86 44, 120 44 C 154 44, 182 72, 176 108 C 184 114, 182 124, 174 126 C 166 144, 146 154, 120 154 C 94 154, 74 144, 66 126 C 58 124, 56 114, 64 108 Z"
+              d={young
+                ? "M63 100 C60 68 86 44 120 44 C154 44 180 68 177 100 Q180 108 187 112 L179 114 Q182 123 186 126 L174 125 Q171 134 173 139 L163 135 Q146 154 120 154 Q94 154 77 135 L67 139 Q69 134 66 125 L54 126 Q58 123 61 114 L53 112 Q60 108 63 100 Z"
+                : "M64 108 C 58 72, 86 44, 120 44 C 154 44, 182 72, 176 108 C 184 114, 182 124, 174 126 C 166 144, 146 154, 120 154 C 94 154, 74 144, 66 126 C 58 124, 56 114, 64 108 Z"}
               fill={url("fur")}
             />
+            {young && !isSanta && (
+              <path d="M103 48 Q108 39 116 37 L114 43 Q124 33 135 35 L129 42 Q137 39 144 43 L135 50 Z" fill="#FFAD48" />
+            )}
             <g fill={FUR_STRIPE}>
               <path d="M120 47 C 116.5 55, 116.5 62, 120 69 C 123.5 62, 123.5 55, 120 47 Z" />
               <path d="M105 50 C 102.5 57, 105 63, 110 67 C 110 60, 109 55, 105 50 Z" />
@@ -232,17 +241,20 @@ export function CubCharacter({ logo = "/brand/logo-mark.webp", santa, sale }: { 
             <ellipse cx="97" cy="75" rx="8" ry="4.6" fill="#FFF6E6" />
             <ellipse cx="143" cy="75" rx="8" ry="4.6" fill="#FFF6E6" />
             <path d="M80 121 C 84 104, 104 102, 120 110 C 136 102, 156 104, 160 121 C 162 141, 142 153, 120 153 C 98 153, 78 141, 80 121 Z" fill={url("cream")} />
-            <ellipse className="cub-blush" cx="80" cy="127" rx="9" ry="5" fill="#FF8FA3" opacity="0.38" />
-            <ellipse className="cub-blush" cx="160" cy="127" rx="9" ry="5" fill="#FF8FA3" opacity="0.38" />
+            <ellipse className="cub-blush" cx="80" cy="127" rx="9" ry="5" fill="#FF8FA3" opacity={young ? 0.15 : 0.38} />
+            <ellipse className="cub-blush" cx="160" cy="127" rx="9" ry="5" fill="#FF8FA3" opacity={young ? 0.15 : 0.38} />
+            {young && (
+              <path d="M91 126 Q73 121 48 124 M92 131 Q72 131 53 140 M149 126 Q167 121 192 124 M148 131 Q168 131 187 140" fill="none" stroke="#FFF3DC" strokeWidth="1.65" strokeLinecap="round" />
+            )}
 
             {/* eyes (open) */}
             <g className="cub-eyes-open">
               {[98, 142].map((cx) => (
                 <g key={cx} className="cub-eye">
-                  <ellipse cx={cx} cy="96" rx="13.5" ry="15.5" fill={url("eye")} />
+                  <ellipse cx={cx} cy="96" rx={young ? 12 : 13.5} ry={young ? 12 : 15.5} fill={url("eye")} />
                   <g className="cub-pupil">
                     <ellipse cx={cx} cy="98" rx="7.2" ry="8.4" fill="#0A0503" />
-                    <circle cx={cx - 5} cy="89.5" r="4.8" fill="#fff" />
+                    <circle cx={cx - 5} cy="89.5" r={young ? 3.5 : 4.8} fill="#fff" />
                     <circle cx={cx + 4.5} cy="103" r="2.1" fill="#fff" opacity="0.9" />
                   </g>
                   <path className="cub-water" d={`M${cx - 11} 104 Q${cx} 113 ${cx + 11} 104`} fill="none" stroke="#A5F3FC" strokeWidth="2.6" strokeLinecap="round" />
@@ -356,7 +368,7 @@ export function CubCharacter({ logo = "/brand/logo-mark.webp", santa, sale }: { 
           </g>}
           {/* arms (in front of the body; raised paws stay in front of the head) */}
           <g className="cub-arm cub-arm-l">
-            <path d="M84 168 C 76 182, 74 198, 78 212 L95 212 C 97 198, 99 184, 99 172 Z" fill={url("sleeve")} stroke={isSanta ? "#D8AF58" : "#5B6BD0"} strokeWidth="1.4" strokeLinejoin="round" />
+            <path d={young ? "M84 168 C 67 170, 70 193, 78 212 L95 212 Q100 181 99 172 Z" : "M84 168 C 76 182, 74 198, 78 212 L95 212 C 97 198, 99 184, 99 172 Z"} fill={url("sleeve")} stroke={isSanta ? "#D8AF58" : "#5B6BD0"} strokeWidth="1.4" strokeLinejoin="round" />
             <path d="M77 207 L96 207 L96 214 L77 214 Z" fill={isSanta ? url("santaFur") : "#7C3AED"} />
             <path d="M77 207.5 L96 207.5" stroke={isSanta ? "#D8AF58" : "#67E8F9"} strokeWidth="1.1" />
             <ellipse cx="86.5" cy="220" rx="11" ry="10" fill={url("furLimb")} />
@@ -365,7 +377,7 @@ export function CubCharacter({ logo = "/brand/logo-mark.webp", santa, sale }: { 
             <path d="M80 214 l2 3 M86.5 213 l0 3 M93 214 l-2 3" stroke={FUR_STRIPE} strokeWidth="1.3" strokeLinecap="round" />
           </g>
           <g className="cub-arm cub-arm-r">
-            <path d="M156 168 C 164 182, 166 198, 162 212 L145 212 C 143 198, 141 184, 141 172 Z" fill={url("sleeve")} stroke={isSanta ? "#D8AF58" : "#5B6BD0"} strokeWidth="1.4" strokeLinejoin="round" />
+            <path d={young ? "M156 168 C 173 170, 170 193, 162 212 L145 212 Q140 181 141 172 Z" : "M156 168 C 164 182, 166 198, 162 212 L145 212 C 143 198, 141 184, 141 172 Z"} fill={url("sleeve")} stroke={isSanta ? "#D8AF58" : "#5B6BD0"} strokeWidth="1.4" strokeLinejoin="round" />
             <path d="M163 207 L144 207 L144 214 L163 214 Z" fill={isSanta ? url("santaFur") : "#7C3AED"} />
             <path d="M163 207.5 L144 207.5" stroke={isSanta ? "#D8AF58" : "#C4B5FD"} strokeWidth="1.1" />
             <ellipse cx="153.5" cy="220" rx="11" ry="10" fill={url("furLimb")} />

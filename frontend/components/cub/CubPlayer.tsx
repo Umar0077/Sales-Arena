@@ -5,7 +5,7 @@ import { CubStage, type CubMotion } from "./CubStage";
 import { DanceMotion } from './DanceMotion';
 import type { Routine } from '@/shared/cub/dance';
 import type { CubView } from "@/frontend/cub/director";
-import type { ArenaCubConfig } from "@/shared/cub/config";
+import type { ArenaCubConfig, CubAge } from "@/shared/cub/config";
 import { isMove, type CubAction } from "@/shared/cub/actions";
 import { bubbleSideFor, homeFor, movePlan, type Bounds, type MovePhase } from "@/frontend/cub/motion";
 
@@ -18,6 +18,7 @@ interface Props {
   dance?: Routine | null;
   onDanceStarted?: () => void;
   view: CubView;
+  age: CubAge;
   cfg: ArenaCubConfig;
   /** "viewport": fixed on the page (Live Arena). "box": inside a container (Admin preview). */
   frame: "viewport" | "box";
@@ -62,7 +63,7 @@ const translateX = (el: HTMLElement) => {
  * → settle) animated with the Web Animations API (transform only), with the leg cycle in CSS. A move
  * always ends at exactly x = 0; an interrupted move runs home from wherever it is.
  */
-export function CubPlayer({ view, cfg, frame, boxRef, motion, paused, particles, logo, testId = "arena-cub", onMoveAborted, handleRef, dance, onDanceStarted }: Props) {
+export function CubPlayer({ view, age, cfg, frame, boxRef, motion, paused, particles, logo, testId = "arena-cub", onMoveAborted, handleRef, dance, onDanceStarted }: Props) {
   const [bounds, setBounds] = useState<Bounds | null>(null);
   const [move, setMove] = useState<MoveState>(null);
   const [returning, setReturning] = useState(false);
@@ -71,10 +72,11 @@ export function CubPlayer({ view, cfg, frame, boxRef, motion, paused, particles,
   const timers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const running = useRef<string | null>(null);
   const boundsRef = useRef<Bounds | null>(null);
-  const cfgRef = useRef(cfg);
+  const home = bounds ? homeFor(cfg, bounds, age) : null;
+  const homeRef = useRef(home);
   const abortRef = useRef(onMoveAborted);
   useLayoutEffect(() => {
-    cfgRef.current = cfg;
+    homeRef.current = home;
     abortRef.current = onMoveAborted;
     boundsRef.current = bounds;
   });
@@ -106,8 +108,6 @@ export function CubPlayer({ view, cfg, frame, boxRef, motion, paused, particles,
       ro?.disconnect();
     };
   }, [frame, boxRef]);
-
-  const home = bounds ? homeFor(cfg, bounds) : null;
 
   const clearTimers = () => {
     timers.current.forEach(clearTimeout);
@@ -149,11 +149,11 @@ export function CubPlayer({ view, cfg, frame, boxRef, motion, paused, particles,
       if (running.current) goHome();
       return;
     }
-    if (running.current === cmd.id || !el || !b) return;
+    const h = homeRef.current;
+    if (running.current === cmd.id || !el || !b || !h) return;
     running.current = cmd.id;
     clearTimers();
     anim.current?.cancel();
-    const h = homeFor(cfgRef.current, b);
     const plan = movePlan(cmd.action, h, b, cmd.id);
     const fast = plan.action === "dash";
     if (motion === "reduced") {
@@ -203,7 +203,7 @@ export function CubPlayer({ view, cfg, frame, boxRef, motion, paused, particles,
   // Only a relocation by the admin counts (position / size SETTINGS), not layout measurements settling
   // right after the cub appears (header / badge measured), which used to cancel a run that had just
   // started. Window resizes are handled by the resize listener above.
-  const homeKey = `${cfg.position}|${cfg.sizePreset}|${cfg.size}|${cfg.homeX}|${cfg.homeY}`;
+  const homeKey = `${cfg.position}|${cfg.sizePreset}|${cfg.size}|${cfg.homeX}|${cfg.homeY}|${age}`;
   const lastHome = useRef(homeKey);
   useEffect(() => {
     if (lastHome.current === homeKey) return;
@@ -235,8 +235,9 @@ export function CubPlayer({ view, cfg, frame, boxRef, motion, paused, particles,
     () => ({
       moveSec: (action, id) => {
         const b = boundsRef.current;
-        if (!b) return 6;
-        return movePlan(action as Parameters<typeof movePlan>[0], homeFor(cfgRef.current, b), b, id).totalMs / 1000 + 0.05;
+        const h = homeRef.current;
+        if (!b || !h) return 6;
+        return movePlan(action as Parameters<typeof movePlan>[0], h, b, id).totalMs / 1000 + 0.05;
       },
     }),
     [],
@@ -270,6 +271,7 @@ export function CubPlayer({ view, cfg, frame, boxRef, motion, paused, particles,
         >
           <DanceMotion routine={dance??null} reduced={motion==='reduced'} onStarted={onDanceStarted}><CubStage
             testId={testId}
+            age={age}
             sale={returning || dance ? undefined : view.sale}
             pose={dance ? 'idle' : pose}
             act={returning ? null : view.act}

@@ -19,6 +19,8 @@
 .cub-rig { transform-origin: 120px 252px; }
 .cub-body { transform-origin: 120px 242px; }
 .cub-head { transform-origin: 120px 152px; }
+/* Keep the neck pivot and the animated transform independent of age. */
+.cub-svg[data-age="young"] .cub-head { scale: .85 .94; }
 .cub-ear-l { transform-origin: 82px 76px; }
 .cub-ear-r { transform-origin: 158px 76px; }
 .cub-eye { transform-box: fill-box !important; transform-origin: center; }

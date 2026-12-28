@@ -146,7 +146,7 @@ test.describe("Arena Cub on the Live Arena", () => {
       await page.setViewportSize({ width: w, height: h });
       const r = await rig(page);
       for (const mode of ["daily", "weekly", "monthly"]) {
-        await r.open({ lastSaleAt: minsAgo(2), mode });
+        await r.open({ lastSaleAt: minsAgo(2), mode, cub: { ageMode: "baby" } });
         const tabs = page.getByRole("tablist", { name: "Live Arena screen" });
         const label = { daily: "Daily Arena", weekly: "Weekly Arena", monthly: "Monthly Arena" }[mode]!;
         if (await tabs.isVisible()) await tabs.getByRole("tab", { name: label }).click();
@@ -182,7 +182,7 @@ test("admin: settings persist in PostgreSQL, invalid timing is refused, open scr
   const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 1920, height: 1080 } });
   const screen = await ctx.newPage();
   try {
-    const ok = await adminPut(context, baseURL!, { arenaCub: { ...before, allowOnLiveArena: true, enabled: true, sizePreset: "large", screens: { ...before.screens, daily: true } } });
+    const ok = await adminPut(context, baseURL!, { arenaCub: { ...before, ageMode: "baby", allowOnLiveArena: true, enabled: true, sizePreset: "large", screens: { ...before.screens, daily: true } } });
     expect(ok.status(), await ok.text()).toBe(200);
     await screen.goto("/");
     await expect(screen.locator("[data-arena-mode]")).toBeVisible({ timeout: 60_000 });
@@ -196,9 +196,9 @@ test("admin: settings persist in PostgreSQL, invalid timing is refused, open scr
     expect(unknown.status()).toBe(400);
 
     // Size changes reach the open screen live: Extra Large, then Custom.
-    expect((await adminPut(context, baseURL!, { arenaCub: { ...before, allowOnLiveArena: true, sizePreset: "xl" } })).status()).toBe(200);
+    expect((await adminPut(context, baseURL!, { arenaCub: { ...before, ageMode: "baby", allowOnLiveArena: true, sizePreset: "xl" } })).status()).toBe(200);
     await expect(screen.getByTestId("arena-cub-root")).toHaveAttribute("data-char-height", "400", { timeout: 15_000 });
-    expect((await adminPut(context, baseURL!, { arenaCub: { ...before, allowOnLiveArena: true, sizePreset: "custom", size: 360 } })).status()).toBe(200);
+    expect((await adminPut(context, baseURL!, { arenaCub: { ...before, ageMode: "baby", allowOnLiveArena: true, sizePreset: "custom", size: 360 } })).status()).toBe(200);
     await expect(screen.getByTestId("arena-cub-root")).toHaveAttribute("data-char-height", "360", { timeout: 15_000 });
     await screen.screenshot({ path: `${SHOTS}/v2-custom-360.png` });
 

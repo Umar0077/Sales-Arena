@@ -154,6 +154,13 @@ test.describe("Arena Cub V2 — live", () => {
     // Private preview: animates in Admin only, sends nothing.
     const preview = page.getByTestId("cub-preview");
     await page.getByTestId("cub-preview-stage").scrollIntoViewIfNeeded();
+    const ages = page.getByRole("radiogroup", { name: "Preview mascot age" });
+    await ages.getByRole("radio", { name: "Compare both" }).click();
+    await expect(page.getByTestId("cub-age-comparison").locator(".cub-svg")).toHaveCount(2);
+    await ages.getByRole("radio", { name: "Baby cub" }).click();
+    await expect(preview.locator(".cub-svg")).toHaveAttribute("data-age", "baby");
+    await ages.getByRole("radio", { name: "Young tiger" }).click();
+    await expect(preview.locator(".cub-svg")).toHaveAttribute("data-age", "young");
     await page.getByRole("button", { name: "Preview Run Across Screen" }).click();
     await expect(preview).toHaveAttribute("data-pose", "run", { timeout: 5000 });
     await expect.poll(async () => Math.abs((await offsetX(page, "cub-preview")) ?? 0), { timeout: 6000 }).toBeGreaterThan(80);
@@ -171,6 +178,7 @@ test.describe("Arena Cub V2 — live", () => {
     await expect(page.getByTestId("cub-preview-status")).toHaveText("Hidden");
     await expect(preview).toHaveCount(0);
     await page.getByTestId("cub-preview-show").click();
+    await ages.getByRole("radio", { name: "Use live setting" }).click();
     expect(writes).toEqual([]); // nothing sent by the preview
     await expect(cub(d.page)).toHaveCount(0); // public display untouched
 

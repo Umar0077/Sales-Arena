@@ -16,6 +16,7 @@ import { useBonusFlowStore } from "@/frontend/stores/bonus-flow-store";
 import { displayId } from "@/frontend/live/display-id";
 import { useReducedMotion } from "@/frontend/performance/reduced-motion";
 import { useMascotDance } from '@/frontend/cub/use-dance';
+import { useCubAge } from "@/frontend/cub/use-cub-age";
 
 /**
  * Arena Cub on the public Live Arena. A read-only consumer of business data:
@@ -64,6 +65,8 @@ export function ArenaCub() {
   const dance = useMascotDance(visible);
   const [view, setView] = useState<CubView | null>(null);
   const [hidden, setHidden] = useState(false);
+  const [clockOffset, setClockOffset] = useState(0);
+  const age = useCubAge(cfg.ageMode, clockOffset);
   const directorRef = useRef<CubDirector | null>(null);
   const playerRef = useRef<CubPlayerHandle | null>(null);
   const activity = useRef<{ lastSaleAt: number | null; offset: number; ok: boolean; at: number }>({ lastSaleAt: null, offset: 0, ok: false, at: 0 });
@@ -153,6 +156,7 @@ export function ArenaCub() {
           ok: true,
           at: t1,
         };
+        setClockOffset(activity.current.offset);
       } catch {
         if (alive) activity.current = { ...activity.current, ok: false };
       }
@@ -279,6 +283,7 @@ export function ArenaCub() {
       dance={dance.routine}
       onDanceStarted={dance.started}
       view={view}
+      age={age}
       cfg={cfg}
       frame="viewport"
       motion={motion}
