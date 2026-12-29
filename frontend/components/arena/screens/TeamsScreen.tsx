@@ -208,7 +208,6 @@ function TeamsScreenInner() {
   const quality = useSettingsStore((s) => s.quality);
   const autoQuality = useSettingsStore((s) => s.autoQuality);
   const particles = useSettingsStore((s) => s.particles);
-  const cubPosition = useSettingsStore((s) => s.arenaCub?.position);
   const animate = !reducedSystem && quality !== "performance" && !(quality === "auto" && (autoQuality === "performance" || autoQuality === "low"));
   const takeover = useLeadTakeover(data);
   const fresh = useFreshSales(data);
@@ -219,8 +218,7 @@ function TeamsScreenInner() {
   return (
     <div
       className={cn("teams-broadcast mx-auto flex w-full max-w-[1880px] flex-1 flex-col gap-4 px-3 pt-3 sm:px-5 lg:gap-5",
-        animate && "teams-motion", !isChristmas && "mr-teams", data?.teams.length === 2 && "teams-duel",
-        (cubPosition === "auto" || cubPosition === "bottom-right") && "teams-right-home")}
+        animate && "teams-motion", !isChristmas && "mr-teams", data?.teams.length === 2 && "teams-duel")}
       data-testid="teams-screen"
       data-particles={particles ? "on" : "off"}
     >

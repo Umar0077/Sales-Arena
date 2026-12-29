@@ -107,6 +107,9 @@
   }
   .teams-match { grid-template-columns: minmax(0, 1fr) var(--center-width) minmax(0, 1fr); gap: var(--board-gap); }
   .teams-match > [data-testid="team-column"] { gap: var(--board-gap); }
+  /* Share the space below VS equally, leaving one normal gap between the boards. */
+  .teams-match > :first-child [data-testid="team-board"] { margin-right: calc((var(--center-width) + var(--board-gap)) / -2); }
+  .teams-match > :last-child [data-testid="team-board"] { margin-left: calc((var(--center-width) + var(--board-gap)) / -2); }
   .teams-duel > header { margin-bottom: 11px; }
   .teams-duel > header h1 { font-size: clamp(32px, min(2.7vw, 4.7vh), 58px); }
   .teams-duel .teams-face { margin-top: 0; gap: clamp(12px, 1.25vw, 26px); }
@@ -170,20 +173,6 @@
   .teams-duel [data-testid="top-performer"] > div > p + p { font-size: 10px; }
 }
 
-/* Reserve the lower right for the existing mascot and sponsor badge only when the mascot is visible. */
-@media (min-width: 1024px) and (max-width: 2660px) {
-  [data-arena-theme]:has([data-testid="arena-cub-root"]) .teams-duel.teams-right-home {
-    --booth: clamp(190px, calc(288px + 27vh - max(0px, (100vw - 1880px) / 2)), max(38vw, 470px));
-  }
-  .teams-duel.teams-right-home [data-testid="team-board"] {
-    width: calc(100% - (var(--booth, calc(var(--center-width) + var(--board-gap))) - var(--center-width) - var(--board-gap)) / 2);
-  }
-  .teams-duel.teams-right-home [data-testid="team-column"]:last-child [data-testid="team-board"] {
-    align-self: flex-end;
-    right: var(--booth, 0px);
-  }
-  .teams-duel [data-testid="teams-top3"] { margin-right: var(--booth, max(0px, 283px - max(0px, (100vw - 1880px) / 2))); }
-}
 @media (min-width: 1024px) and (max-width: 1199px) {
   .teams-duel [data-testid="member-row"] > span:last-child,
   .teams-duel [data-testid="member-submitted"],

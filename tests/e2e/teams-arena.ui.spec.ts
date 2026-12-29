@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { sse } from "./cub-helpers";
-import { TWO, MONTH, standings, display, errorsOf, openTeams, type Figs } from "./teams-ui-helpers";
+import { TWO, MONTH, standings, display as setupDisplay, errorsOf, openTeams, type Figs } from "./teams-ui-helpers";
 
 /**
  * Teams Arena UI (redesign), run WITHOUT a database: playwright.ui.config.ts. The settings, team standings, cub
@@ -9,6 +9,16 @@ import { TWO, MONTH, standings, display, errorsOf, openTeams, type Figs } from "
  */
 test.describe.configure({ timeout: 180_000 });
 
+// LiveDataGate waits for the initial sales summary before it mounts the Teams screen.
+async function display(...args: Parameters<typeof setupDisplay>) {
+  const [page] = args;
+  const data = { range: { from: null, to: null }, submitted: 0, validated: 0, rawValidated: 0, closeRate: 0,
+    returned: 0, rejected: 0, activeClosers: 0, premium: { total: 0, average: 0 } };
+  await page.route("**/api/arena/summary**", (r) => r.fulfill({ json: { ok: true, mode: "production", data } }));
+  await page.route("**/api/arena/closers**", (r) => r.fulfill({ json: { ok: true, closers: [] } }));
+  await page.route("**/api/arena/recent-sales**", (r) => r.fulfill({ json: { ok: true, sales: [] } }));
+  return setupDisplay(...args);
+}
 
 test("new official crests: the transparent artwork loads crisply on its lit plate, in every card", async ({ page }) => {
   const errors = errorsOf(page);
@@ -292,6 +302,28 @@ for (const vp of [
 
 const H2H: Figs = { panthers: [[5, 7], [3, 5], [2, 2], [1, 1]], sigma: [[4, 8], [3, 4], [1, 3]] }; // Panthers 11 vs Sigma 8
 const iso = (ms: number) => new Date(ms).toISOString();
+
+test("two-team leaderboards use the full match width with the mascot visible", async ({ page }) => {
+  await display(page, { slugs: TWO, figs: H2H, cub: true });
+  await openTeams(page, 2);
+  await expect(page.getByTestId("arena-cub")).toBeVisible();
+  await expect(page.getByTestId("team-board")).toHaveCount(2);
+  for (const [width, height] of [[1920, 1080], [1908, 904], [1366, 768], [1280, 720]]) {
+    await page.setViewportSize({ width, height });
+    const match = await page.getByTestId("head-to-head").boundingBox();
+    const podium = await page.getByTestId("teams-top3").boundingBox();
+    const [left, right] = await page.getByTestId("team-board").evaluateAll((boards) =>
+      boards.map((board) => board.getBoundingClientRect().toJSON()));
+    expect(left.x).toBeCloseTo(match!.x, 0);
+    expect(right.right).toBeCloseTo(match!.x + match!.width, 0);
+    expect(left.width).toBeCloseTo(right.width, 0);
+    expect(right.left - left.right).toBeGreaterThan(0);
+    expect(right.left - left.right).toBeLessThanOrEqual(16);
+    expect(podium!.x).toBeCloseTo(match!.x, 0);
+    expect(podium!.width).toBeCloseTo(match!.width, 0);
+    await page.screenshot({ path: `playwright-report/teams-ui/full-width-${width}.png` });
+  }
+});
 
 test("two active teams: PANTHERS VS SIGMA head-to-head, leader on the left in gold, Alpha absent everywhere, Top 3 under each", async ({ page }) => {
   const errors = errorsOf(page);
