@@ -7,6 +7,9 @@ import { Flame, Disc3, Crown, Radio } from "lucide-react";
 import { useSettingsStore } from "@/frontend/stores/settings-store";
 import { useArenaTheme } from "@/frontend/theme/arena-theme";
 import { useArenaStore } from "@/frontend/stores/arena-store";
+import { AgentEmoji } from "@/frontend/components/celebrations/AgentEmoji";
+import { formatSalesCount } from "@/shared/sales/weighting";
+import { useReducedMotion } from "@/frontend/performance/reduced-motion";
 
 interface BroadcastHeroProps {
   latestSale: Sale | null;
@@ -17,7 +20,49 @@ interface BroadcastHeroProps {
   completionRate?: number;
 }
 
-/** Daily Arena hero: the live stadium panel and the current #1. Presentation only (same props and data as before). */
+/** Keep today's two highlights side by side above the weekly podium. */
+export function DailySpotlight({ latestSale, agent, team, campaign, topAgent }: BroadcastHeroProps) {
+  const reduced = useReducedMotion();
+  const spinOn = useSettingsStore((s) => s.spinFeatureEnabled);
+  const live = useArenaStore((s) => s.liveMode);
+  const latest = latestSale && agent;
+  return (
+    <section className="daily-spotlight" data-testid="broadcast-hero" aria-label="Today's highlights">
+      <div className="daily-highlight" data-testid={latest ? undefined : "arena-floor-ready"}>
+        <div className="daily-portrait">
+          {latest
+            ? <AgentEmoji agentId={latest.userCode || latest.id} name={latest.name} fallback={latest.initials} className="size-full object-contain" />
+            : <Radio size={28} />}
+        </div>
+        <div className="min-w-0">
+          <div className="daily-caption"><span className="daily-signal" /> Latest sale {spinOn && <span><Disc3 size={13} /> Spin rewards active</span>}</div>
+          {latest && latestSale ? (
+            <motion.div key={latestSale.id} initial={reduced ? false : { opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }}>
+              <h2 title={latest.name}>{latest.name}</h2>
+              <p>{[`+$${latestSale.value} ${latestSale.product}`, team?.name, campaign?.name, live ? "Safe Quote" : "Demo data"].filter(Boolean).join(" · ")}</p>
+            </motion.div>
+          ) : (
+            <><h2>Arena Floor Ready</h2><p>Waiting for the next validated sale.</p></>
+          )}
+        </div>
+      </div>
+      {topAgent && (
+        <div className="daily-highlight daily-leader" data-testid="hero-mvp">
+          <div className="daily-portrait">
+            <AgentEmoji agentId={topAgent.agent.userCode || topAgent.agent.id} name={topAgent.agent.name} fallback={topAgent.agent.initials} className="size-full object-contain" />
+          </div>
+          <div className="min-w-0">
+            <div className="daily-caption"><Crown size={16} /> Today’s leader</div>
+            <h2 title={topAgent.agent.name}>{topAgent.agent.name}</h2>
+            <p>{topAgent.agent.userCode && `${topAgent.agent.userCode} · `}{topAgent.sales > 0 ? "#1 by validated sales" : "Leading on submissions"}</p>
+          </div>
+          <div className="daily-score"><strong>{formatSalesCount(topAgent.sales)}</strong>Credits</div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** Navy or white initials, whichever has the higher WCAG contrast on the team colour. */
 function readableOn(hex: string): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());

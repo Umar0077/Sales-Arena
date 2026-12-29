@@ -21,10 +21,10 @@ const MEDALS = [
 ];
 
 /**
- * Keeps leaderboard rows clear of the Arena Cub: measures where the cub stands (when it is at rest) and, if it
- * overlaps the bottom of the list, ends the list's visible area just above it. The list still scrolls as before.
+ * Measure the resting Cub so the last row can always scroll clear of it. Spin reserves a
+ * margin outside the list. The period screens put the clearance at the end of the scroll.
  */
-function useCubClearance(list: React.RefObject<HTMLOListElement | null>): number {
+function useCubClearance(list: React.RefObject<HTMLOListElement | null>, fullHeight: boolean): number {
   const [gap, setGap] = useState(0);
   useEffect(() => {
     const measure = () => {
@@ -36,7 +36,7 @@ function useCubClearance(list: React.RefObject<HTMLOListElement | null>): number
       if (cub) {
         const c = cub.getBoundingClientRect();
         const box = el.getBoundingClientRect();
-        const bottom = box.bottom + gap; // the list's full height without our own clearance
+        const bottom = box.bottom + (fullHeight ? 0 : gap);
         const overlapsX = c.right > box.left + 8 && c.left < box.right - 8;
         if (overlapsX && c.top < bottom && c.bottom > box.top && c.width > 0) next = Math.min(Math.round(bottom - c.top + 8), Math.round((bottom - box.top) * 0.55));
       }
@@ -51,7 +51,7 @@ function useCubClearance(list: React.RefObject<HTMLOListElement | null>): number
       clearInterval(id);
       window.removeEventListener("resize", measure);
     };
-  }, [list, gap]);
+  }, [list, gap, fullHeight]);
   return gap;
 }
 
@@ -97,7 +97,7 @@ export function useCloserRows(period: RewardPeriod = "day", limit?: number): Clo
   }, [dataSourceMode, periodMetrics, period, agents, sales, history, historySubmitted, limit, teamId, campaignId, daysBack]);
 }
 
-export const LiveLeaderboard = memo(function LiveLeaderboard({ period = "day" }: { period?: RewardPeriod } = {}) {
+export const LiveLeaderboard = memo(function LiveLeaderboard({ period = "day", fullHeight = false }: { period?: RewardPeriod; fullHeight?: boolean } = {}) {
   const rows = useCloserRows(period);
   const info = usePeriodInfo(period);
   const animate = useSettingsStore((s) => s.leaderboardAnimations);
@@ -106,7 +106,7 @@ export const LiveLeaderboard = memo(function LiveLeaderboard({ period = "day" }:
   const medals = style !== "minimal";
   const compact = size === "compact";
   const listRef = useRef<HTMLOListElement | null>(null);
-  const cubGap = useCubClearance(listRef);
+  const cubGap = useCubClearance(listRef, fullHeight);
 
   // Remember previous ranks to flash closers who just moved up.
   const prevRanks = useRef(new Map<string, number>());
@@ -151,7 +151,7 @@ export const LiveLeaderboard = memo(function LiveLeaderboard({ period = "day" }:
       </header>
 
       {/* Column headings */}
-      <div className={cn("mx-3 mt-3 grid items-end rounded-xl border border-white/[0.06] bg-white/[0.04] px-3 py-2.5 text-[10px] font-bold uppercase leading-tight tracking-[0.08em] text-text-secondary", cols)}>
+      <div className={cn("board-labels mx-3 mt-3 grid items-end rounded-xl border border-white/[0.06] bg-white/[0.04] px-3 py-2.5 text-[10px] font-bold uppercase leading-tight tracking-[0.08em] text-text-secondary", cols)}>
         <span>Rank</span>
         <span>Closer Name</span>
         <span className="hidden text-center @[32rem]:block">Submitted Leads</span>
@@ -163,7 +163,7 @@ export const LiveLeaderboard = memo(function LiveLeaderboard({ period = "day" }:
         <ol
           ref={listRef}
           className={cn("min-h-0 flex-1 overflow-y-auto px-3 py-2.5 transition-[margin] duration-500", compact ? "space-y-1.5" : "space-y-2")}
-          style={cubGap ? { marginBottom: cubGap } : undefined}
+          style={cubGap ? (fullHeight ? { paddingBottom: cubGap, scrollPaddingBottom: cubGap } : { marginBottom: cubGap }) : undefined}
           data-testid="closer-rows"
           data-cub-clearance={cubGap || undefined}
         >
@@ -195,7 +195,7 @@ export const LiveLeaderboard = memo(function LiveLeaderboard({ period = "day" }:
                 }
               >
                 {medal && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r-full" style={{ background: medal.bar, boxShadow: `0 0 10px ${medal.glow}` }} aria-hidden />}
-                <span className="relative h-9 w-9">
+                <span className="board-rank relative h-9 w-9">
                   <AgentEmoji agentId={r.agent.userCode || r.code || r.agent.id} name={r.agent.name} className="peer absolute inset-0 h-full w-full object-contain" />
                   <span
                     className={cn(
@@ -209,13 +209,13 @@ export const LiveLeaderboard = memo(function LiveLeaderboard({ period = "day" }:
                 </span>
 
                 {/* Closer */}
-                <div className="min-w-0">
+                <div className="board-agent min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span className={cn("truncate font-bold text-white", r.rank <= 3 ? "text-[15px]" : "text-sm")} title={r.agent.name}>{r.agent.name}</span>
                     {r.rank === 1 && medals && <Crown className="h-4 w-4 shrink-0 fill-gold/30 text-gold" aria-label="Top closer" />}
                   </div>
                   <div className="truncate text-[11px] font-medium text-text-muted tabular">{r.code}</div>
-                  <div className="mt-0.5 text-[11px] text-text-secondary tabular @[32rem]:hidden">
+                  <div className="board-inline-counts mt-0.5 text-[11px] text-text-secondary tabular @[32rem]:hidden">
                     {r.counts.submitted} submitted · <span className="text-emerald-300">{formatSalesCount(r.counts.validated)} validated</span>
                   </div>
                   {/* Real earned cash for this period (PostgreSQL bonus_awards); hidden when none. */}

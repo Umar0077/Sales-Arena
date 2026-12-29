@@ -7,7 +7,7 @@ import { useSettingsStore } from "@/frontend/stores/settings-store";
 import { computeArenaStatistics } from "@/frontend/features/sales/stats";
 import { rankClosers } from "@/shared/sales/leads";
 import { KpiBar } from "@/frontend/components/arena/KpiBar";
-import { BroadcastHero } from "@/frontend/components/arena/BroadcastHero";
+import { BroadcastHero, DailySpotlight } from "@/frontend/components/arena/BroadcastHero";
 import { ArenaLiveActivity } from "@/frontend/components/arena/ArenaLiveActivity";
 import { LiveLeaderboard } from "@/frontend/components/arena/LiveLeaderboard";
 import { cn } from "@/shared/utils";
@@ -27,6 +27,7 @@ const EMPTY_ACTIVITY: ActivityEvent[] = [];
  */
 export function FloorScreen({ variant }: { variant: "spin" | "daily" }) {
   const daily = variant === "daily";
+  const Hero = daily ? DailySpotlight : BroadcastHero;
   const dataSourceMode = useArenaStore((s) => s.dataSourceMode);
   const dayRows = useCloserRows("day", 1);
   const weekRows = useCloserRows("week", 3);
@@ -138,16 +139,17 @@ export function FloorScreen({ variant }: { variant: "spin" | "daily" }) {
     <div
       className={cn(
         "mx-auto grid w-full max-w-[1920px] gap-5 p-4 lg:p-6",
+        daily && "period-stage period-day",
         showBoard && "xl:grid-cols-[minmax(0,1fr)_440px] 2xl:grid-cols-[minmax(0,1fr)_540px]",
       )}
     >
-      <div className="min-w-0 space-y-4">
-        {daily && <ScreenTitle eyebrow="DAILY BONUS ARENA" title="Today's Bonus Floor" accent="#FFC857" />}
+      <div className={daily ? "period-main" : "min-w-0 space-y-4"}>
+        {daily && <ScreenTitle eyebrow="DAILY BONUS ARENA" title="Today's Bonus Floor" accent="#FFC857" inactiveNote={dayMetrics?.dateRange?.detailedLabel} />}
         {/* Daily Arena: five KPI cards (no Spin Credits card); the Spin & Win screen keeps all six. */}
         {showKpis && <KpiBar stats={stats} showSpinCredits={!daily} />}
 
         {showHero && (
-          <BroadcastHero
+          <Hero
             latestSale={latestSale}
             agent={latestAgent}
             team={latestTeam}
@@ -202,7 +204,7 @@ export function FloorScreen({ variant }: { variant: "spin" | "daily" }) {
 
       {showBoard && (
         <aside className="min-w-0 xl:sticky xl:top-20 xl:h-[calc(100vh-11rem)] min-h-[560px]">
-          <LiveLeaderboard />
+          <LiveLeaderboard fullHeight={daily} />
         </aside>
       )}
     </div>

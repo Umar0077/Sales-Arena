@@ -106,9 +106,9 @@ export function PeriodScreen({ kind }: { kind: "weekly" | "monthly" }) {
   const daysLeft = kind === "monthly" ? daysLeftInMonth(info.today) : 6 - info.daysBack;
   const dateRangeLabel = periodMetrics?.dateRange?.detailedLabel || info.label;
 
-  const periodSales = periodMetrics?.sales ?? [];
+  const periodSales = periodMetrics?.sales;
   const realSalesEvents = useMemo(() => {
-    return periodSales
+    return (periodSales ?? [])
       .filter((s) => s.source === "safequote-api" && s.status === "approved")
       .map((sale) => {
         const policyParts = [
@@ -134,8 +134,8 @@ export function PeriodScreen({ kind }: { kind: "weekly" | "monthly" }) {
   }, [periodSales]);
 
   return (
-    <div className={cn("mx-auto grid w-full max-w-[1920px] gap-5 p-4 lg:p-6", showBoard && "xl:grid-cols-[minmax(0,1fr)_440px] 2xl:grid-cols-[minmax(0,1fr)_540px]")}>
-      <div className="min-w-0 space-y-5">
+    <div className={cn("period-stage mx-auto grid w-full max-w-[1920px]", kind === "monthly" && "period-month")}>
+      <div className="period-main">
         <ScreenTitle
           eyebrow={cfg.eyebrow}
           title={cfg.title}
@@ -217,7 +217,7 @@ export function PeriodScreen({ kind }: { kind: "weekly" | "monthly" }) {
 
       {showBoard && (
         <aside className="min-w-0 min-h-[560px] xl:sticky xl:top-20 xl:h-[calc(100vh-11rem)]">
-          <LiveLeaderboard period={cfg.period} />
+          <LiveLeaderboard period={cfg.period} fullHeight />
         </aside>
       )}
     </div>

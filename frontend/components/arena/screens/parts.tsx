@@ -1,6 +1,6 @@
 "use client";
 
-import { Gift, Target, Trophy, Users, BadgeCheck } from "lucide-react";
+import { CalendarDays, Gift, Target, Trophy, Users, BadgeCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AnimatedCounter } from "@/frontend/components/arena/AnimatedCounter";
 import { TimeAgo } from "@/frontend/components/common/TimeAgo";
@@ -9,6 +9,7 @@ import { useArenaStore } from "@/frontend/stores/arena-store";
 import type { BonusAward } from "@/frontend/stores/rewards-store";
 import { useArenaTheme } from "@/frontend/theme/arena-theme";
 import { cn } from "@/shared/utils";
+import "./period-broadcast.css";
 
 /** Screen heading: name, active campaign rule and an honest "Demo data" label. */
 export function ScreenTitle({ eyebrow, title, rule, accent, inactiveNote, tone }: { eyebrow: string; title: string; rule?: string; accent: string; inactiveNote?: string; tone?: "championship" }) {
@@ -18,11 +19,11 @@ export function ScreenTitle({ eyebrow, title, rule, accent, inactiveNote, tone }
   const champ = tone === "championship";
 
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="period-title flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="hidden h-11 w-1.5 shrink-0 rounded-full sm:block" style={{ background: champ ? (isChristmas ? "linear-gradient(180deg, #FFE08A, #126B46)" : "linear-gradient(180deg, #FFE08A, #D4AF37)") : `linear-gradient(180deg, ${accent}, transparent)`, boxShadow: `0 0 16px ${champ ? "rgba(255,200,87,0.5)" : `${accent}66`}` }} />
+        <span className="period-stripes" aria-hidden />
         <div className="min-w-0">
-          <p className="text-xs font-bold tracking-[0.3em]" style={{ color: champ ? "#FFD978" : accent }}>{eyebrow}</p>
+          <p className="text-xs font-bold tracking-[0.3em]">{eyebrow}</p>
           <h1
             className={cn("font-heading font-extrabold text-white", champ ? "bg-gradient-to-r from-white via-[#FFF1C9] to-[#FFD978] bg-clip-text text-[clamp(1.6rem,2.2vw,2.4rem)] uppercase tracking-tight text-transparent" : "text-2xl uppercase tracking-tight lg:text-3xl")}
             data-testid="arena-screen-title"
@@ -42,7 +43,7 @@ export function ScreenTitle({ eyebrow, title, rule, accent, inactiveNote, tone }
             className={cn("rounded-full border px-4 py-1.5 text-sm font-semibold", champ ? "border-gold/40 bg-gradient-to-r from-gold/15 to-primary/15 text-[#FFE7A6] shadow-[0_0_24px_-10px_rgba(255,200,87,0.7)]" : "border-white/15 bg-white/[0.06] text-text-secondary")}
             data-testid="period-date-badge"
           >
-            {inactiveNote}
+            <CalendarDays aria-hidden size={16} /> {inactiveNote}
           </span>
         )}
         {/* Live connection status is in the header (SafeQuoteStatus); only demo data is labelled here. */}
@@ -70,7 +71,7 @@ export interface Stat {
 
 export function StatGrid({ stats }: { stats: Stat[] }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6">
+    <div className="period-stats grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6">
       {stats.map((s) => {
         const Icon = s.icon;
         return (
