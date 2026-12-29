@@ -161,15 +161,17 @@ test("motion: halo, pulse, sweep and live dot animate (transform / opacity only)
       return {
         motion: !!document.querySelector(".teams-motion"),
         halo: one(".teams-crest-halo"),
+        beams: one(".teams-floodlights span"),
+        crest: one(".teams-crest-art"),
         pulse: one(".teams-crest-pulse"),
         sweep: one(".teams-sweep"),
         ping: one(".teams-live-ping"),
         running: document.getAnimations().filter((a) => a instanceof CSSAnimation && /^teams/.test((a as CSSAnimation).animationName)).length,
       };
     });
-    if (reduced) expect(anim).toMatchObject({ motion: false, halo: "none", pulse: "none", sweep: "missing", ping: "none", running: 0 });
+    if (reduced) expect(anim).toMatchObject({ motion: false, halo: "none", beams: "none", crest: "none", pulse: "none", sweep: "missing", ping: "none", running: 0 });
     else {
-      expect(anim).toMatchObject({ motion: true, halo: "teamsHalo", pulse: "teamsPulse", sweep: "teamsSweep", ping: "teamsPing" });
+      expect(anim).toMatchObject({ motion: true, halo: "teamsHalo", beams: "teamsBeam", crest: "teamsFloat", pulse: "teamsPulse", sweep: "teamsSweep", ping: "teamsPing" });
       expect(anim.running).toBeGreaterThanOrEqual(9);
       // Only composited properties are animated (no layout / paint-heavy properties).
       const props = await page.evaluate(() =>

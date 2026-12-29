@@ -2,6 +2,8 @@ import type { Pool } from "pg";
 import { getSafeQuoteClient } from "./client";
 import type { SafeQuoteCloserItem } from "./schemas";
 import { agentIdFor, initialsFor, normalizeUserCode } from "../sales/ingest";
+import { writeAudit } from "../auth/guard";
+import type { Actor } from "../teams/repo";
 
 /**
  * Verified SafeQuote → PostgreSQL `agents` directory synchronization.
@@ -42,14 +44,17 @@ function isVerifiedIdentity(rawCode: unknown, rawName: unknown): { userCode: str
 
 export async function syncVerifiedClosers(
   pool: Pool | null | undefined,
-  opts: { closers?: SafeQuoteCloserItem[]; fresh?: boolean } = {},
+  opts: { closers?: SafeQuoteCloserItem[]; fresh?: boolean; manualBy?: Actor } = {},
 ): Promise<AgentSyncResult> {
   if (!pool || typeof pool.connect !== "function") {
     return { discovered: 0, created: 0, namesBackfilled: 0, createdCodes: [], safeQuote: "skipped" };
   }
 
-  const hasExplicitClosers = Array.isArray(opts.closers);
-  if (!hasExplicitClosers && !opts.fresh) {
+  // Admin refresh always reads the complete, unfiltered upstream list, including
+  // zero-activity closers. Neither cached results nor local sales can substitute.
+  const hasExplicitClosers = !opts.manualBy && Array.isArray(opts.closers);
+  const fresh = Boolean(opts.manualBy || opts.fresh);
+  if (!hasExplicitClosers && !fresh) {
     if (state.inflight) return state.inflight;
     if (Date.now() - state.lastAt < THROTTLE_MS) {
       return { discovered: 0, created: 0, namesBackfilled: 0, createdCodes: [], safeQuote: "skipped" };
@@ -70,7 +75,7 @@ export async function syncVerifiedClosers(
       const sq = getSafeQuoteClient();
       if (sq.isConfigured()) {
         try {
-          const res = await sq.getClosers(undefined, opts.fresh === true);
+          const res = await sq.getClosers(undefined, fresh);
           safeQuote = "ok";
           for (const c of res.closers) {
             const id = isVerifiedIdentity(c.userCode, c.name);
@@ -82,25 +87,27 @@ export async function syncVerifiedClosers(
       }
     }
 
-    // Also include any verified user_code already stored in validated_sales whose agents row may be missing.
-    try {
-      const salesClosers = await pool.query<{ user_code: string; closer_name: string | null }>(
-        `SELECT DISTINCT ON (UPPER(TRIM(s.user_code))) UPPER(TRIM(s.user_code)) AS user_code, s.closer_name
-           FROM validated_sales s
-           LEFT JOIN agents a ON a.user_code = UPPER(TRIM(s.user_code))
-          WHERE a.user_code IS NULL AND s.user_code IS NOT NULL AND TRIM(s.user_code) <> ''
-          ORDER BY UPPER(TRIM(s.user_code)), s.validated_at DESC`,
-      );
-      for (const r of salesClosers.rows) {
-        const id = isVerifiedIdentity(r.user_code, r.closer_name || r.user_code);
-        if (id && !byCode.has(id.userCode)) byCode.set(id.userCode, id.name);
+    if (!opts.manualBy) {
+      // Background reconciliation also recovers verified identities from local sales.
+      try {
+        const salesClosers = await pool.query<{ user_code: string; closer_name: string | null }>(
+          `SELECT DISTINCT ON (UPPER(TRIM(s.user_code))) UPPER(TRIM(s.user_code)) AS user_code, s.closer_name
+             FROM validated_sales s
+             LEFT JOIN agents a ON a.user_code = UPPER(TRIM(s.user_code))
+            WHERE a.user_code IS NULL AND s.user_code IS NOT NULL AND TRIM(s.user_code) <> ''
+            ORDER BY UPPER(TRIM(s.user_code)), s.validated_at DESC`,
+        );
+        for (const r of salesClosers.rows) {
+          const id = isVerifiedIdentity(r.user_code, r.closer_name || r.user_code);
+          if (id && !byCode.has(id.userCode)) byCode.set(id.userCode, id.name);
+        }
+      } catch {
+        // Non-fatal if run before schema initialization.
       }
-    } catch {
-      // Non-fatal if run before schema initialization.
     }
 
-    if (byCode.size === 0) {
-      if (!hasExplicitClosers) state.lastAt = Date.now();
+    if (byCode.size === 0 && (!opts.manualBy || safeQuote !== "ok")) {
+      if (!hasExplicitClosers && !opts.manualBy) state.lastAt = Date.now();
       return { discovered: 0, created: 0, namesBackfilled: 0, createdCodes: [], safeQuote };
     }
 
@@ -109,10 +116,12 @@ export async function syncVerifiedClosers(
     let namesBackfilled = 0;
     try {
       await client.query("BEGIN");
-      for (const [userCode, name] of byCode.entries()) {
+      // Acquire conflicts in a consistent order across overlapping roster refreshes.
+      for (const [userCode, name] of [...byCode].sort(([a], [b]) => a.localeCompare(b))) {
         const ins = await client.query<{ user_code: string }>(
           `INSERT INTO agents (id, user_code, name, initials, active)
-           VALUES ($1, $2, $3, $4, TRUE)
+           SELECT $1, $2::text, $3, $4, TRUE
+           WHERE NOT EXISTS (SELECT 1 FROM agents WHERE UPPER(TRIM(user_code)) = $2::text)
            ON CONFLICT DO NOTHING
            RETURNING user_code`,
           [agentIdFor(userCode), userCode, name, initialsFor(name)],
@@ -124,11 +133,19 @@ export async function syncVerifiedClosers(
           const upd = await client.query(
             `UPDATE agents
                 SET name = $2, initials = $3, updated_at = NOW()
-              WHERE user_code = $1 AND name = user_code`,
+              WHERE user_code = $1 AND active AND name = user_code`,
             [userCode, name, initialsFor(name)],
           );
           namesBackfilled += upd.rowCount ?? 0;
         }
+      }
+      if (opts.manualBy) {
+        await writeAudit(client, {
+          ...opts.manualBy,
+          action: "agents.sync",
+          targetType: "agent",
+          details: { source: "safequote", discovered: byCode.size, created: createdCodes.length, namesBackfilled },
+        });
       }
       await client.query("COMMIT");
     } catch (err) {
@@ -148,7 +165,7 @@ export async function syncVerifiedClosers(
     };
   };
 
-  if (!hasExplicitClosers && !opts.fresh) {
+  if (!hasExplicitClosers && !fresh) {
     const p = run().finally(() => {
       if (state.inflight === p) state.inflight = null;
     });

@@ -14,6 +14,7 @@ import { TeamSaleCelebrationLayer } from "@/frontend/components/arena/teams/Team
 import type { RankedMember, RankedTeam, TopPerformer } from "@/shared/teams/ranking";
 import { formatSalesCount, addCredits } from "@/shared/sales/weighting";
 import { cn } from "@/shared/utils";
+import "./teams-broadcast.css";
 
 const PERIODS: Array<{ id: TeamPeriod; label: string }> = [
   { id: "day", label: "Today" },
@@ -95,7 +96,7 @@ function TeamLogo({ team, size, className, glow, fluid }: { team: Pick<RankedTea
  * stops for reduced motion and Lite mode (the parent omits the `teams-motion` class).
  */
 function CrestPlate({ team, size, rank }: { team: RankedTeam; size: string; rank: number }) {
-  const { MEDAL, medal } = useMedals();
+  const { medal } = useMedals();
   const m = medal(rank);
   return (
     <div className="teams-crest relative shrink-0" style={{ width: size, height: size }} aria-hidden={false}>
@@ -109,7 +110,7 @@ function CrestPlate({ team, size, rank }: { team: RankedTeam; size: string; rank
         }}
       />
       <div className="absolute inset-[13%] rounded-full" style={{ background: "radial-gradient(circle at 50% 35%, rgba(255,255,255,0.08), rgba(11,17,34,0.0) 60%)", boxShadow: `inset 0 0 0 1px ${team.color}26` }} />
-      <div className="absolute inset-0 grid place-items-center">
+      <div className="teams-crest-art absolute inset-0 grid place-items-center">
         <TeamLogo team={team} size={192} fluid className="relative h-[86%] w-[86%]" glow />
       </div>
     </div>
@@ -205,7 +206,10 @@ function TeamsScreenInner() {
   }, [isChristmas, sourceData]);
   const reducedSystem = useReducedMotion();
   const quality = useSettingsStore((s) => s.quality);
-  const animate = !reducedSystem && quality !== "performance";
+  const autoQuality = useSettingsStore((s) => s.autoQuality);
+  const particles = useSettingsStore((s) => s.particles);
+  const cubPosition = useSettingsStore((s) => s.arenaCub?.position);
+  const animate = !reducedSystem && quality !== "performance" && !(quality === "auto" && (autoQuality === "performance" || autoQuality === "low"));
   const takeover = useLeadTakeover(data);
   const fresh = useFreshSales(data);
   const takeoverTeam = takeover ? data?.teams.find((t) => t.id === takeover.teamId) : null;
@@ -213,7 +217,13 @@ function TeamsScreenInner() {
   const totalValidated = data?.teams.reduce((s, t) => addCredits(s, t.rawValidated ?? t.validated), 0) ?? 0;
 
   return (
-    <div className={cn("mx-auto flex w-full max-w-[1880px] flex-1 flex-col gap-4 px-3 pt-3 sm:px-5 lg:gap-5", animate && "teams-motion", !isChristmas && "mr-teams")} data-testid="teams-screen">
+    <div
+      className={cn("teams-broadcast mx-auto flex w-full max-w-[1880px] flex-1 flex-col gap-4 px-3 pt-3 sm:px-5 lg:gap-5",
+        animate && "teams-motion", !isChristmas && "mr-teams", data?.teams.length === 2 && "teams-duel",
+        (cubPosition === "auto" || cubPosition === "bottom-right") && "teams-right-home")}
+      data-testid="teams-screen"
+      data-particles={particles ? "on" : "off"}
+    >
       {/* Broadcast header */}
       <header className="relative flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
@@ -385,7 +395,7 @@ function HeadToHeadLayout({ data, fresh, animate }: LayoutProps) {
   const topValidated = teamSales(a);
   return (
     <>
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-5" data-testid="head-to-head">
+      <div className="teams-match grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-5" data-testid="head-to-head">
         <Column team={a} animate={animate} z={neutral ? 20 : 30}>
           <TeamCard team={a} leader={data.leaderTeamId === a.id} topValidated={topValidated} animate={animate} neutral={neutral} variant="hero" />
           <TeamTop3 team={a} fresh={fresh} animate={animate} />
@@ -408,19 +418,25 @@ function VersusEmblem({ a, b, neutral, animate }: { a: RankedTeam; b: RankedTeam
   const total = aSales + bSales;
   const share = total ? Math.round((aSales / total) * 100) : 50;
   return (
-    <div className="flex flex-row items-center justify-center gap-4 self-stretch lg:flex-col lg:justify-start lg:pt-16 min-[1800px]:pt-24" data-testid="versus">
-      {isChristmas ? (
-        <div
-          className={cn("teams-vs relative grid h-20 w-20 shrink-0 place-items-center rounded-full min-[1800px]:h-28 min-[1800px]:w-28", animate && "teams-vs-glow")}
-          style={{ background: "radial-gradient(circle at 50% 35%, rgba(255,255,255,0.12), rgba(11,17,34,0.95) 65%)", boxShadow: `0 0 0 1px rgba(245,196,81,0.45), 0 0 34px -6px ${neutral ? "rgb(var(--arena-accent-rgb)/0.8)" : "rgba(245,196,81,0.7)"}` }}
-        >
-          <span className="bg-gradient-to-b from-[#FFF3CC] to-[#F5C451] bg-clip-text font-heading text-3xl font-extrabold italic text-transparent min-[1800px]:text-5xl">VS</span>
-        </div>
-      ) : (
-        <VsShield neutral={neutral} />
-      )}
+    <div
+      className="teams-center relative flex flex-row items-center justify-center gap-4 lg:flex-col" data-testid="versus"
+      style={{ "--left-light": a.color, "--right-light": b.color } as React.CSSProperties}
+    >
+      <div className="teams-shield-stage">
+        <span className="teams-shield-orbit" aria-hidden />
+        {isChristmas ? (
+          <div
+            className={cn("teams-vs relative grid h-20 w-20 shrink-0 place-items-center rounded-full min-[1800px]:h-28 min-[1800px]:w-28", animate && "teams-vs-glow")}
+            style={{ background: "radial-gradient(circle at 50% 35%, rgba(255,255,255,0.12), rgba(11,17,34,0.95) 65%)", boxShadow: `0 0 0 1px rgba(245,196,81,0.45), 0 0 34px -6px ${neutral ? "rgb(var(--arena-accent-rgb)/0.8)" : "rgba(245,196,81,0.7)"}` }}
+          >
+            <span className="bg-gradient-to-b from-[#FFF3CC] to-[#F5C451] bg-clip-text font-heading text-3xl font-extrabold italic text-transparent min-[1800px]:text-5xl">VS</span>
+          </div>
+        ) : (
+          <VsShield neutral={neutral} />
+        )}
+      </div>
       {/* Share of validated sales: a tug-of-war between the two teams. */}
-      <div className="w-40 lg:w-24 min-[1800px]:w-32" data-testid="versus-split" data-share={share}>
+      <div className="teams-share relative w-40 lg:w-24 min-[1800px]:w-32" data-testid="versus-split" data-share={share}>
         <div className="flex h-2.5 overflow-hidden rounded-full bg-white/[0.06]">
           <span className="h-full transition-[width] duration-700" style={{ width: `${total ? share : 50}%`, background: total ? a.color : "rgba(255,255,255,0.12)" }} />
           <span className="h-full flex-1 transition-[width] duration-700" style={{ background: total ? b.color : "rgba(255,255,255,0.08)" }} />
@@ -542,6 +558,7 @@ function TeamCard({
   const accent = team.color;
   const frame = m?.color ?? accent;
   const first = !neutral && team.rank === 1;
+  const duel = hero && !spotlight;
   const salesCount = teamSales(team);
   const gap = topValidated - salesCount;
   const crest = hero
@@ -558,10 +575,47 @@ function TeamCard({
   const badge = spotlight ? "SPOTLIGHT" : neutral ? "TIED" : `${team.tied ? "=" : ""}${m?.label ?? `#${team.rank}`}`;
   const word = spotlight ? "ONLY ACTIVE TEAM" : neutral ? "LEVEL ON SALES" : (m?.word ?? `PLACE ${team.rank}`);
   const metrics = (
-    <div className={cn("relative grid grid-cols-3", hero ? "mt-3 gap-2.5 min-[1800px]:mt-4 min-[1800px]:gap-3" : "mt-3 gap-2")}>
+    <div className={cn("teams-metrics relative grid grid-cols-3", hero ? "mt-3 gap-2.5 min-[1800px]:mt-4 min-[1800px]:gap-3" : "mt-3 gap-2")}>
       <Metric icon={BadgeCheck} label="Validated" accent={accent} primary testId="team-validated" value={salesCount} text="—" hero={hero} />
       <Metric icon={Send} label="Submitted" accent={accent} testId="team-submitted" value={team.submitted} hero={hero} />
       <Metric icon={Percent} label="Close rate" accent={accent} testId="team-rate" text={rate(team.closeRate)} hero={hero} />
+    </div>
+  );
+  const status = (
+    <p className={cn("flex items-center gap-1 font-semibold text-text-secondary", hero ? "text-sm min-[1800px]:text-base" : "text-xs min-[1800px]:text-sm", !duel && "mt-1")} data-testid="team-gap">
+      {spotlight ? (
+        <span>Competing on validated sales</span>
+      ) : neutral ? (
+        <span>Level on validated sales</span>
+      ) : team.rank === 1 && salesCount > 0 ? (
+        <>
+          <TrendingUp className="h-3.5 w-3.5 text-emerald-300" />
+          <span className="text-emerald-300">{team.tied ? "Sharing the lead" : "Leading the floor"}</span>
+        </>
+      ) : gap > 0 ? (
+        <>
+          <TrendingDown className="h-3.5 w-3.5 text-amber-200" />
+          <span><b className="text-white">{gap}</b> behind 1st</span>
+        </>
+      ) : (
+        <span>Level on validated sales</span>
+      )}
+    </p>
+  );
+  const placement = (
+    <div className="teams-placement relative flex items-center justify-between gap-2">
+      <span
+        className={cn("flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-heading font-extrabold tracking-wider", hero ? "text-base min-[1800px]:text-xl" : "text-sm min-[1800px]:text-base")}
+        style={{ color: frame, background: m?.soft ?? `${accent}1f`, border: `1px solid ${frame}66`, boxShadow: first ? `0 0 18px -4px ${MEDAL[1].glow}` : undefined }}
+        data-testid="team-rank"
+      >
+        {leader && <Crown className={hero ? "h-5 w-5" : "h-4 w-4"} aria-label="Leading team" />}
+        {badge}
+      </span>
+      {duel && status}
+      <span className="teams-members flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs font-semibold text-text-secondary min-[1800px]:text-sm">
+        <Users className="h-3.5 w-3.5" /> {team.memberCount} members
+      </span>
     </div>
   );
   return (
@@ -581,35 +635,25 @@ function TeamCard({
         boxShadow: `${depth.shadow}, 0 0 ${first ? (hero ? 64 : 46) : 26}px -14px ${m?.glow ?? accent}`,
       }}
     >
-      <div className={cn("relative overflow-hidden rounded-[calc(1.4rem-1px)] bg-[#0A0F20]", hero ? "px-5 pb-5 pt-4 min-[1800px]:px-8 min-[1800px]:pb-8 min-[1800px]:pt-6" : "px-4 pb-4 pt-3.5 min-[1800px]:px-6 min-[1800px]:pb-6 min-[1800px]:pt-5")}>
+      <div className={cn("teams-surface relative overflow-hidden rounded-[calc(1.4rem-1px)] bg-[#0A0F20]", hero ? "px-5 pb-5 pt-4 min-[1800px]:px-8 min-[1800px]:pb-8 min-[1800px]:pt-6" : "px-4 pb-4 pt-3.5 min-[1800px]:px-6 min-[1800px]:pb-6 min-[1800px]:pt-5")}
+        style={{ "--team-light": accent } as React.CSSProperties}>
         {/* Surface: team light, diagonal energy lines, top sheen */}
         <div className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(110% 70% at 18% 0%, ${accent}${hero ? "3a" : "2e"}, transparent 62%), radial-gradient(80% 60% at 100% 100%, ${team.accentSecondary ?? accent}1f, transparent 65%)` }} />
         {first && hero && <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(60% 45% at 50% 0%, rgba(245,196,81,0.16), transparent 70%)" }} />}
-        <div className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: "repeating-linear-gradient(115deg, #fff 0 1px, transparent 1px 14px)" }} />
+        <div aria-hidden className="teams-floodlights"><span /><span /></div>
+        <div aria-hidden className="teams-light-rail" />
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px" style={{ background: `linear-gradient(90deg, transparent, ${frame}, transparent)` }} />
         {animate && <div className={cn("teams-sweep pointer-events-none absolute inset-y-0 -left-1/3 w-1/3", first ? "opacity-100" : "opacity-60")} style={{ animationDelay: `${(team.rank - 1) * 1.6}s` }} />}
         {animate && hero && <Particles color={accent} />}
 
         {/* Placement + members */}
-        <div className="relative flex items-center justify-between gap-2">
-          <span
-            className={cn("flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-heading font-extrabold tracking-wider", hero ? "text-base min-[1800px]:text-xl" : "text-sm min-[1800px]:text-base")}
-            style={{ color: frame, background: m?.soft ?? `${accent}1f`, border: `1px solid ${frame}66`, boxShadow: first ? `0 0 18px -4px ${MEDAL[1].glow}` : undefined }}
-            data-testid="team-rank"
-          >
-            {leader && <Crown className={hero ? "h-5 w-5" : "h-4 w-4"} aria-label="Leading team" />}
-            {badge}
-          </span>
-          <span className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs font-semibold text-text-secondary min-[1800px]:text-sm">
-            <Users className="h-3.5 w-3.5" /> {team.memberCount} members
-          </span>
-        </div>
+        {!duel && placement}
 
         {/* Crest + name */}
-        <div className={cn("relative mt-2 flex", hero ? "items-center gap-4 min-[1800px]:gap-6" : "items-center gap-3 min-[1800px]:gap-4")}>
+        <div className={cn("teams-face relative mt-2 flex", hero ? "items-center gap-4 min-[1800px]:gap-6" : "items-center gap-3 min-[1800px]:gap-4")}>
           <CrestPlate team={team} size={crest} rank={neutral ? 0 : team.rank} />
           <div className="min-w-0 flex-1">
-            <p className={cn("font-bold tracking-[0.28em]", hero ? "text-[11px] min-[1800px]:text-sm" : "text-[10px] min-[1800px]:text-xs")} style={{ color: frame }}>{word}</p>
+            {duel ? placement : <p className={cn("font-bold tracking-[0.28em]", hero ? "text-[11px] min-[1800px]:text-sm" : "text-[10px] min-[1800px]:text-xs")} style={{ color: frame }}>{word}</p>}
             <h2
               className={cn(
                 "font-heading font-extrabold leading-tight text-white",
@@ -620,27 +664,7 @@ function TeamCard({
             >
               {team.name}
             </h2>
-            <p className={cn("mt-1 flex items-center gap-1 font-semibold text-text-secondary", hero ? "text-sm min-[1800px]:text-base" : "text-xs min-[1800px]:text-sm")} data-testid="team-gap">
-              {spotlight ? (
-                <span>Competing on validated sales</span>
-              ) : neutral ? (
-                <span>Level on validated sales</span>
-              ) : team.rank === 1 && salesCount > 0 ? (
-                <>
-                  <TrendingUp className="h-3.5 w-3.5 text-emerald-300" />
-                  <span className="text-emerald-300">{team.tied ? "Sharing the lead" : "Leading the floor"}</span>
-                </>
-              ) : gap > 0 ? (
-                <>
-                  <TrendingDown className="h-3.5 w-3.5 text-amber-200" />
-                  <span>
-                    <b className="text-white">{gap}</b> behind 1st
-                  </span>
-                </>
-              ) : (
-                <span>Level on validated sales</span>
-              )}
-            </p>
+            {!duel && status}
             {hero && metrics}
           </div>
         </div>
@@ -719,7 +743,7 @@ function TeamTop3({ team, fresh, animate }: { team: RankedTeam; fresh: Set<strin
 }
 
 function MemberRow({ m, team, fresh, animate }: { m: RankedMember; team: RankedTeam; fresh: boolean; animate: boolean }) {
-  const { MEDAL, medal } = useMedals();
+  const { medal } = useMedals();
   const md = m.validated > 0 ? medal(m.rank) : null;
   const isLeader = team.leaderUserCode === m.userCode;
   return (
@@ -745,7 +769,7 @@ function MemberRow({ m, team, fresh, animate }: { m: RankedMember; team: RankedT
       >
         {m.rank}
       </span>
-      <AgentEmoji agentId={m.userCode} name={m.name} className="h-9 w-9 shrink-0 object-contain min-[1800px]:h-12 min-[1800px]:w-12" />
+      <AgentEmoji agentId={m.userCode} name={m.name} className="teams-member-face h-9 w-9 shrink-0 object-contain min-[1800px]:h-12 min-[1800px]:w-12" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className={cn("truncate text-sm font-semibold min-[1800px]:text-lg", m.validated > 0 ? "text-white" : "")} title={m.name}>{m.name}</span>
@@ -774,7 +798,7 @@ function DesignationChip({ d }: { d: "senior" | "junior" }) {
 
 /** Top performers across all teams: a podium-style live summary. */
 function TopPerformers({ top, animate, className, horizontal }: { top: TopPerformer[]; animate: boolean; className?: string; horizontal?: boolean }) {
-  const { MEDAL, medal } = useMedals();
+  const { MEDAL } = useMedals();
   const [first, ...rest] = top;
   return (
     <section
@@ -815,7 +839,7 @@ function TopPerformers({ top, animate, className, horizontal }: { top: TopPerfor
 }
 
 function Performer({ p, big, animate }: { p: TopPerformer; big?: boolean; animate: boolean }) {
-  const { MEDAL, medal } = useMedals();
+  const { medal } = useMedals();
   const m = medal(p.rank)!;
   return (
     <motion.li

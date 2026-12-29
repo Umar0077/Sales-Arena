@@ -6,7 +6,7 @@ import { calendarFrom, readArenaConfig } from "../settings/arena-config";
 import { periodInfo } from "@/shared/time/business";
 import { INITIAL_ROSTER } from "@/shared/teams/initial-roster";
 import { matchRosterName, type Candidate, type MatchStatus } from "@/shared/teams/matching";
-import { assignMember, broadcastTeams, createTeam, TeamError, type Actor } from "./repo";
+import { assignMember, broadcastTeams, checkLeader, createTeam, TeamError, type Actor } from "./repo";
 
 /**
  * Initial roster import (Owner only).
@@ -40,13 +40,17 @@ export interface PreviewTeam {
 
 async function loadCandidates(pool: Pool): Promise<{ candidates: Candidate[]; safeQuote: "ok" | "unavailable" }> {
   const byCode = new Map<string, Candidate>();
-  for (const r of (await pool.query(`SELECT user_code, name FROM agents`)).rows) byCode.set(r.user_code, { userCode: r.user_code, name: r.name, sources: ["agents"] });
+  const archived = new Set<string>();
+  for (const r of (await pool.query(`SELECT user_code, name, active FROM agents`)).rows) {
+    if (!r.active) archived.add(normalizeUserCode(r.user_code));
+    else byCode.set(r.user_code, { userCode: r.user_code, name: r.name, sources: ["agents"] });
+  }
   let safeQuote: "ok" | "unavailable" = "ok";
   try {
     const sq = await getSafeQuoteClient().getClosers(undefined, true); // all-time closer list, fresh (identity check)
     for (const c of sq.closers) {
       const code = normalizeUserCode(String(c.userCode || ""));
-      if (!code) continue;
+      if (!code || archived.has(code)) continue;
       const cur = byCode.get(code);
       if (cur) {
         if (!cur.sources.includes("safequote")) cur.sources.push("safequote");
@@ -180,6 +184,7 @@ export async function applyRoster(pool: Pool, input: ApplyInput, actor: Actor) {
       if (typeof code !== "string" || !code) continue;
       const cc = normalizeUserCode(code);
       if (known.get(cc)?.sources.includes("agents") === false) await ensureAgent(cc, known.get(cc)!.name);
+      await checkLeader(c, cc);
       await c.query(`UPDATE teams SET leader_user_code = $2, updated_at = NOW() WHERE slug = $1`, [slug, cc]);
     }
     await writeAudit(c, {

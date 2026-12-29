@@ -77,7 +77,8 @@ export interface TeamRow {
 export async function listTeams(db: Db, opts: { activeOnly?: boolean } = {}): Promise<TeamRow[]> {
   const { rows } = await db.query(
     `SELECT t.id, t.name, t.slug, t.logo_url, t.color, t.accent_secondary, t.leader_user_code, la.name AS leader_name, t.display_order, t.active,
-            (SELECT COUNT(*)::int FROM team_memberships m WHERE m.team_id = t.id AND m.effective_to IS NULL) AS member_count
+            (SELECT COUNT(*)::int FROM team_memberships m JOIN agents a ON a.user_code = m.user_code
+              WHERE m.team_id = t.id AND m.effective_to IS NULL AND a.active) AS member_count
        FROM teams t LEFT JOIN agents la ON la.user_code = t.leader_user_code
       WHERE t.slug IS NOT NULL ${opts.activeOnly ? "AND t.active" : ""}
       ORDER BY t.display_order, t.name`,
@@ -165,10 +166,10 @@ export const broadcastTeams = (reason: string) => {
   arenaBroadcaster.broadcast("teams.updated", { reason, at: new Date().toISOString() });
 };
 
-async function checkLeader(c: Db, code: unknown) {
+export async function checkLeader(c: PoolClient, code: unknown) {
   if (code === null || code === undefined) return;
-  const ok = await c.query(`SELECT 1 FROM agents WHERE user_code = $1`, [code]);
-  if (!ok.rowCount) throw new TeamError("The team leader must be an existing agent (verified user code).");
+  const ok = await c.query(`SELECT 1 FROM agents WHERE user_code = $1 AND active FOR SHARE`, [code]);
+  if (!ok.rowCount) throw new TeamError("The team leader must be an active agent (verified user code).");
 }
 
 export async function createTeam(pool: Pool, input: TeamInput & { slug?: unknown }, actor: Actor, client?: PoolClient): Promise<TeamRow> {
@@ -223,12 +224,63 @@ export async function updateTeam(pool: Pool, id: string, input: TeamInput, actor
 
 const lockAgent = (c: PoolClient, code: string) => c.query(`SELECT pg_advisory_xact_lock(hashtext('team-agent:' || $1))`, [code]);
 
-async function requireAgent(c: Db, userCode: unknown) {
+async function requireAgent(c: PoolClient, userCode: unknown, allowArchived = false) {
   const code = typeof userCode === "string" ? userCode.trim().toUpperCase() : "";
-  if (!code) throw new TeamError("Choose an agent.");
-  const a = (await c.query(`SELECT user_code, name, active FROM agents WHERE user_code = $1`, [code])).rows[0];
+  if (!code || code.length > 64) throw new TeamError("Choose an agent.");
+  // Read status after taking the same lock used by transfers, removals and restores.
+  await lockAgent(c, code);
+  // Match older mixed-case IDs, but never guess between duplicate normalized identities.
+  const { rows } = await c.query(
+    `SELECT user_code, name, active FROM agents WHERE upper(btrim(user_code)) = $1 LIMIT 2 FOR UPDATE`, [code],
+  );
+  if (rows.length > 1) throw new TeamError("Multiple agents share this user code. Resolve the duplicate identity before making changes.", 409);
+  const a = rows[0];
   if (!a) throw new TeamError("No agent with that user code exists. Import / verify the agent first.", 404);
+  if (!a.active && !allowArchived) throw new TeamError("This agent is archived. Restore the agent before making changes.", 409);
   return a as { user_code: string; name: string; active: boolean };
+}
+
+/** Archive the roster identity only. Keep every sale, award, designation and historical assignment. */
+export async function setAgentStatus(pool: Pool, input: { userCode?: unknown; active?: unknown; expectedTeamId?: unknown }, actor: Actor) {
+  const { active, expectedTeamId } = input;
+  if (typeof active !== "boolean") throw new TeamError("Choose archive or restore.");
+  if (!active && expectedTeamId !== null && (typeof expectedTeamId !== "string" || !expectedTeamId.trim()))
+    throw new TeamError("Confirm the agent's current team, or specify null for an unassigned agent.");
+  const result = await tx(pool, async (c) => {
+    const agent = await requireAgent(c, input.userCode, true);
+    const code = agent.user_code;
+    if (agent.active === active) throw new TeamError("This agent's status has already changed. Refresh the roster.", 409);
+    let teamId: string | null = null;
+    let membershipEndsOn: string | null = null;
+    if (!active) {
+      const today = await todayBusiness(c);
+      const tomorrow = addDays(today, 1);
+      const leader = await c.query("SELECT 1 FROM teams WHERE leader_user_code = $1 LIMIT 1", [code]);
+      if (leader.rowCount) throw new TeamError("Choose another team leader or clear the leadership role before archiving this agent.", 409);
+      const open = (await c.query(
+        `SELECT id, team_id, effective_from::text AS start_day FROM team_memberships
+          WHERE user_code = $1 AND effective_to IS NULL FOR UPDATE`, [code],
+      )).rows[0];
+      teamId = open?.team_id ?? null;
+      if (teamId !== expectedTeamId) throw new TeamError("The team assignment has changed. Refresh the roster and confirm again.", 409);
+      if ((open && open.start_day > today) ||
+        (await c.query("SELECT 1 FROM team_memberships WHERE user_code = $1 AND effective_to > $2 LIMIT 1", [code, tomorrow])).rowCount)
+        throw new TeamError("Resolve the scheduled team change before archiving this agent.", 409);
+      if (open) {
+        // Memberships are whole business days, [from, to). Never rewrite today's attribution.
+        membershipEndsOn = tomorrow;
+        await c.query("UPDATE team_memberships SET effective_to = $2, ended_by = $3, updated_at = NOW() WHERE id = $1", [open.id, tomorrow, actor.adminId]);
+      }
+    }
+    await c.query("UPDATE agents SET active = $2, updated_at = NOW() WHERE user_code = $1", [code, active]);
+    await writeAudit(c, {
+      adminId: actor.adminId, action: active ? "agent.restored" : "agent.archived", targetType: "agent", targetId: code,
+      details: { teamId, membershipEndsOn }, ip: actor.ip, userAgent: actor.userAgent,
+    });
+    return { userCode: code, active, teamId, membershipEndsOn };
+  });
+  broadcastTeams(active ? "agent.restored" : "agent.archived");
+  return result;
 }
 
 /** Sets the designation from a date (closing the previous one). Same-day change corrects in place. */
@@ -268,8 +320,6 @@ export async function assignMember(pool: Pool, input: AssignInput, actor: Actor,
     const from = dateArg(input.effectiveFrom, today, "Effective date");
     const designation = designationArg(input.designation);
     const note = typeof input.note === "string" ? input.note.trim().slice(0, 300) || null : null;
-    await lockAgent(c, code);
-
     const open = (await c.query(`SELECT id, team_id, effective_from::text AS f FROM team_memberships WHERE user_code = $1 AND effective_to IS NULL FOR UPDATE`, [code])).rows[0];
     if ((await c.query(`SELECT 1 FROM team_memberships WHERE user_code = $1 AND effective_to IS NOT NULL AND effective_to > $2`, [code, from])).rowCount)
       throw new TeamError("This date overlaps the agent's earlier team history. Choose a later date.");
@@ -307,7 +357,6 @@ export async function removeMember(pool: Pool, input: { userCode?: unknown; effe
     const today = await todayBusiness(c);
     const agent = await requireAgent(c, input.userCode);
     const from = dateArg(input.effectiveFrom, today, "Removal date");
-    await lockAgent(c, agent.user_code);
     const open = (await c.query(`SELECT m.id, m.team_id, t.name AS team, m.effective_from::text AS f FROM team_memberships m JOIN teams t ON t.id = m.team_id WHERE m.user_code = $1 AND m.effective_to IS NULL FOR UPDATE`, [agent.user_code])).rows[0];
     if (!open) throw new TeamError(`${agent.name} is not in a team.`, 404);
     if (open.f > from) throw new TeamError(`The membership starts on ${open.f}. Choose that date or later.`);
@@ -327,7 +376,6 @@ export async function setDesignation(pool: Pool, input: { userCode?: unknown; de
     const designation = designationArg(input.designation);
     if (!designation) throw new TeamError("Choose Senior or Junior.");
     const from = dateArg(input.effectiveFrom, today, "Effective date");
-    await lockAgent(c, agent.user_code);
     if (!(await setDesignationTx(c, agent.user_code, designation, from, actor, "admin"))) throw new TeamError(`${agent.name} is already ${designation === "senior" ? "a Senior" : "a Junior"}.`, 409);
     return { userCode: agent.user_code, designation, effectiveFrom: from };
   });
@@ -357,27 +405,29 @@ export interface AdminMember {
 }
 
 export async function adminTeamsView(db: Db) {
-  const [teams, members, unassigned] = await Promise.all([
+  const [teams, members, otherAgents] = await Promise.all([
     listTeams(db),
     db.query(
       `SELECT m.user_code, a.name, a.active, m.team_id, m.effective_from::text AS f, d.designation, d.effective_from::text AS df
          FROM team_memberships m JOIN agents a ON a.user_code = m.user_code
          LEFT JOIN agent_designations d ON d.user_code = m.user_code AND d.effective_to IS NULL
-        WHERE m.effective_to IS NULL ORDER BY a.name`,
+        WHERE m.effective_to IS NULL AND a.active ORDER BY a.name, a.user_code`,
     ),
     db.query(
       `SELECT a.user_code, a.name, a.active, d.designation
          FROM agents a LEFT JOIN agent_designations d ON d.user_code = a.user_code AND d.effective_to IS NULL
-        WHERE NOT EXISTS (SELECT 1 FROM team_memberships m WHERE m.user_code = a.user_code AND m.effective_to IS NULL)
-        ORDER BY a.active DESC, a.name LIMIT 500`,
+        WHERE NOT a.active OR NOT EXISTS (SELECT 1 FROM team_memberships m WHERE m.user_code = a.user_code AND m.effective_to IS NULL)
+        ORDER BY a.name, a.user_code`,
     ),
   ]);
+  const roster = otherAgents.rows.map((r) => ({ userCode: r.user_code as string, name: r.name as string, active: r.active as boolean, designation: (r.designation as Designation) ?? null }));
   return {
     teams,
     members: members.rows.map(
       (r): AdminMember => ({ userCode: r.user_code, name: r.name, agentActive: r.active, teamId: r.team_id, effectiveFrom: r.f, designation: r.designation ?? null, designationFrom: r.df ?? null }),
     ),
-    unassigned: unassigned.rows.map((r) => ({ userCode: r.user_code as string, name: r.name as string, active: r.active as boolean, designation: (r.designation as Designation) ?? null })),
+    unassigned: roster.filter((a) => a.active),
+    archived: roster.filter((a) => !a.active),
   };
 }
 

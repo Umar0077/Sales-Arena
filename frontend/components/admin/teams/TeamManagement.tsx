@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Crown, Plus, RefreshCw, Upload, UserMinus, ArrowRightLeft, ShieldCheck, Archive, RotateCcw, Search, History, Users, X, ArrowRight } from "lucide-react";
 import { adminApi } from "@/frontend/components/admin/admin-api";
+import { AgentStatusButton, FetchAgentsButton, RosterTabs } from "@/frontend/components/admin/AgentRosterActions";
 import { Section, Field, GhostButton, PrimaryButton, inputClass } from "@/frontend/components/admin/ui";
 import { Notice, Table, td, fmtDate } from "@/frontend/components/admin/spins/shared";
 import { useAdminSync } from "@/frontend/components/admin/AdminLiveSync";
@@ -35,6 +36,7 @@ interface View {
   teams: Team[];
   members: Member[];
   unassigned: Array<{ userCode: string; name: string; active: boolean; designation: Designation | null }>;
+  archived?: View["unassigned"];
 }
 type Msg = { kind: "ok" | "error" | "info"; text: string } | null;
 /** One row of the agent directory: a member of a team (active or archived) or an unassigned agent. */
@@ -52,6 +54,16 @@ type Tab = (typeof TABS)[number];
 const today = () => new Date().toISOString().slice(0, 10);
 const DES: Record<Designation, string> = { senior: "Senior (SR)", junior: "Junior (Jr)" };
 
+/** Keep the label above its control in compact multi-column forms. */
+function StackedField({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="flex min-w-0 flex-col gap-2">
+      <span className="text-xs font-semibold text-text-secondary">{label}</span>
+      {children}
+    </label>
+  );
+}
+
 export function TeamManagement() {
   const [tab, setTab] = useState<Tab>("Teams");
   const [view, setView] = useState<View | null>(null);
@@ -59,23 +71,14 @@ export function TeamManagement() {
   const [agentFilter, setAgentFilter] = useState<{ team: string }>({ team: "all" });
   const [historyFilter, setHistoryFilter] = useState<{ teamId?: string; userCode?: string; label?: string }>({});
   const teamsRev = useAdminSync((s) => s.teamsRev); // another admin (or tab) changed teams
-  const [syncing, setSyncing] = useState(false);
-  const load = useCallback(async (fresh = false) => {
-    if (fresh) setSyncing(true);
-    const r = await adminApi<View & { sync?: { created: number } | null }>(`/api/admin/teams${fresh ? "?fresh=true" : ""}`);
-    if (fresh) setSyncing(false);
-    if (r.ok) {
-      setView(r.data);
-      if (fresh && r.data.sync) {
-        setMsg({
-          kind: "ok",
-          text:
-            r.data.sync.created > 0
-              ? `Synced ${r.data.sync.created} new verified SafeQuote closer${r.data.sync.created === 1 ? "" : "s"}. You can now assign them to a team on Members & agents.`
-              : "Closer roster is up to date with SafeQuote.",
-        });
-      }
-    } else setMsg({ kind: "error", text: r.error });
+  const [directoryKey, setDirectoryKey] = useState(0);
+  const loadId = useRef(0);
+  const load = useCallback(async () => {
+    const id = ++loadId.current;
+    const r = await adminApi<View>("/api/admin/teams");
+    if (id !== loadId.current) return;
+    if (r.ok) setView(r.data);
+    else setMsg({ kind: "error", text: r.error });
   }, []);
   useEffect(() => {
     const t = setTimeout(() => void load(), 0);
@@ -96,14 +99,17 @@ export function TeamManagement() {
         <div>
           <h2 className="font-heading text-xl font-bold text-white">Team Management</h2>
           <p className="mt-1 max-w-3xl text-sm text-text-muted">
-            Teams, members and Senior / Junior designations for the Teams Arena, stored in PostgreSQL. Active teams compete on the Live Arena automatically
-            (one, two, three or more). Changes take effect from the business date you choose: each day&apos;s sales count for the team the agent belonged to
-            on that day, so earlier results never move. Team changes never change sales, earned bonuses or spins.
+            Manage teams and agent assignments. New SafeQuote agents start in Unassigned.
           </p>
         </div>
-        <GhostButton onClick={() => void load(true)} disabled={syncing} className="px-3.5 py-2 text-xs" data-testid="teams-sync-closers">
-          <RefreshCw className={cn("h-3.5 w-3.5", syncing && "animate-spin")} /> Sync SafeQuote Closers
-        </GhostButton>
+        <FetchAgentsButton testId="teams-sync-closers" onResult={async (message, created) => {
+          setMsg(message);
+          if (message.kind === "ok") await load();
+          if (created) {
+            setDirectoryKey((n) => n + 1);
+            showMembers("unassigned");
+          }
+        }} />
       </div>
       <div role="tablist" aria-label="Team management" className="flex flex-wrap gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
         {TABS.map((t) => (
@@ -114,7 +120,7 @@ export function TeamManagement() {
       </div>
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
       {tab === "Teams" && <TeamsTab view={view} reload={load} setMsg={setMsg} onMembers={showMembers} onHistory={showHistory} />}
-      {tab === "Members" && <MembersTab view={view} reload={load} setMsg={setMsg} filter={agentFilter} setFilter={setAgentFilter} onHistory={showHistory} />}
+      {tab === "Members" && <MembersTab key={directoryKey} view={view} reload={load} setMsg={setMsg} filter={agentFilter} setFilter={setAgentFilter} onHistory={showHistory} />}
       {tab === "Initial roster import" && <ImportTab reload={load} />}
       {tab === "History" && <HistoryTab view={view} filter={historyFilter} setFilter={setHistoryFilter} />}
     </div>
@@ -254,29 +260,29 @@ function CreateTeamForm({ agents, reload, setMsg }: { agents: Array<{ userCode: 
           {logoError && <p className="max-w-[12rem] text-center text-xs text-rose-300" data-testid="new-team-logo-error">{logoError}</p>}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Team name">
+          <StackedField label="Team name">
             <input className={inputClass} value={d.name} maxLength={60} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="e.g. Team Falcons" data-testid="new-team-name" />
-          </Field>
-          <Field label="Team leader (optional)">
+          </StackedField>
+          <StackedField label="Team leader (optional)">
             <select className={inputClass} value={d.leaderUserCode} onChange={(e) => setD({ ...d, leaderUserCode: e.target.value })} data-testid="new-team-leader">
               <option value="" className="bg-elevated">No leader</option>
               {agents.map((a) => (
                 <option key={a.userCode} value={a.userCode} className="bg-elevated">{a.name} · {a.userCode}</option>
               ))}
             </select>
-          </Field>
-          <Field label="Primary accent colour">
+          </StackedField>
+          <StackedField label="Primary accent colour">
             <div className="flex items-center gap-2">
               <input type="color" className="h-10 w-14 cursor-pointer rounded-lg border border-white/10 bg-transparent" value={d.color} onChange={(e) => setD({ ...d, color: e.target.value })} data-testid="new-team-color" />
               <span className="font-mono text-xs text-text-muted">{d.color}</span>
             </div>
-          </Field>
-          <Field label="Secondary accent (optional)">
+          </StackedField>
+          <StackedField label="Secondary accent (optional)">
             <div className="flex items-center gap-2">
               <input type="checkbox" checked={d.useSecondary} onChange={(e) => setD({ ...d, useSecondary: e.target.checked })} aria-label="Use a secondary accent" />
               <input type="color" disabled={!d.useSecondary} className="h-10 w-14 cursor-pointer rounded-lg border border-white/10 bg-transparent disabled:opacity-40" value={d.accentSecondary} onChange={(e) => setD({ ...d, accentSecondary: e.target.value })} data-testid="new-team-color2" />
             </div>
-          </Field>
+          </StackedField>
           <label className="flex items-center gap-2 text-sm text-text-secondary sm:col-span-2">
             <input type="checkbox" checked={d.active} onChange={(e) => setD({ ...d, active: e.target.checked })} data-testid="new-team-active" />
             Active: show it on the Teams Arena right away (otherwise it is created archived).
@@ -416,6 +422,7 @@ function MembersTab({
   const [busy, setBusy] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [des, setDes] = useState<"all" | Designation | "none">("all");
+  const [archived, setArchived] = useState(false);
   const [moving, setMoving] = useState<Agent | null>(null);
   const [assign, setAssign] = useState<{ userCode: string; teamId: string; designation: Designation | "" }>({ userCode: "", teamId: "", designation: "" });
   const act = async (key: string, url: string, method: "POST" | "DELETE", body: Record<string, unknown>, ok: string) => {
@@ -428,11 +435,12 @@ function MembersTab({
   };
   const agents = useMemo<Agent[]>(() => {
     if (!view) return [];
+    if (archived) return (view.archived ?? []).map((a) => ({ ...a, teamId: null, since: null }));
     return [
       ...view.members.map((m) => ({ userCode: m.userCode, name: m.name, active: m.agentActive, designation: m.designation, teamId: m.teamId, since: m.effectiveFrom })),
       ...view.unassigned.map((u) => ({ userCode: u.userCode, name: u.name, active: u.active, designation: u.designation, teamId: null, since: null })),
     ].sort((a, b) => a.name.localeCompare(b.name));
-  }, [view]);
+  }, [view, archived]);
   if (!view) return <p className="text-sm text-text-muted">Loading…</p>;
   const teamOf = (id: string | null) => view.teams.find((t) => t.id === id) ?? null;
   const needle = q.trim().toLowerCase();
@@ -445,36 +453,48 @@ function MembersTab({
   const activeTeams = view.teams.filter((t) => t.active);
   return (
     <div className="space-y-6">
-      <Section title={`Agents · ${agents.length}`} description="Every verified agent (stored Safe Quote user code): team members, members of archived teams and unassigned agents. Nobody is moved automatically.">
-        <div className="grid gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto] md:items-end" data-testid="agent-filters">
-          <Field label="Search name or user code">
-            <div className="relative">
+      <Section title="Agent directory" description={archived ? "Restore an agent to make them available for assignment again." : `${view.members.length} assigned · ${view.unassigned.length} unassigned`}
+        actions={<RosterTabs archived={archived} activeCount={view.members.length + view.unassigned.length} archivedCount={view.archived?.length ?? 0}
+          onChange={(next) => { setArchived(next); setFilter({ team: "all" }); setDes("all"); setQ(""); }} />}>
+        <div className={cn("@container", archived && "max-w-md")}>
+        <div className="grid min-w-0 items-end gap-4 @lg:grid-cols-2 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1.1fr)_minmax(0,0.9fr)_11rem]" data-testid="agent-filters">
+          <StackedField label="Search agents">
+            <span className="relative block min-w-0">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-              <input className={cn(inputClass, "pl-9")} value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Hamna or CLS-536D6AA1" data-testid="agent-search" />
-            </div>
-          </Field>
-          <Field label="Team">
+              <input type="search" className={cn(inputClass, "min-w-0 pl-9")} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or user code" data-testid="agent-search" />
+            </span>
+          </StackedField>
+          {!archived && <>
+          <StackedField label="Team">
             <select className={inputClass} value={filter.team} onChange={(e) => setFilter({ team: e.target.value })} data-testid="agent-team-filter">
-              <option value="all" className="bg-elevated">All agents</option>
+              <option value="all" className="bg-elevated">All teams</option>
               <option value="unassigned" className="bg-elevated">Unassigned</option>
               {view.teams.map((t) => (
                 <option key={t.id} value={t.id} className="bg-elevated">{t.name}{t.active ? "" : " (archived)"}</option>
               ))}
             </select>
-          </Field>
-          <Field label="Designation">
+          </StackedField>
+          <StackedField label="Designation">
             <select className={inputClass} value={des} onChange={(e) => setDes(e.target.value as typeof des)} data-testid="agent-designation-filter">
               <option value="all" className="bg-elevated">All</option>
               <option value="senior" className="bg-elevated">Senior</option>
               <option value="junior" className="bg-elevated">Junior</option>
               <option value="none" className="bg-elevated">Not set</option>
             </select>
-          </Field>
-          <Field label="Effective from">
-            <input type="date" className={cn(inputClass, "w-[10.5rem]")} value={date} onChange={(e) => setDate(e.target.value)} data-testid="member-date" />
-          </Field>
+          </StackedField>
+          <StackedField label="Effective from">
+            <input type="date" className={cn(inputClass, "min-w-0 [color-scheme:dark]")} value={date} onChange={(e) => setDate(e.target.value)} data-testid="member-date" />
+          </StackedField>
+          </>}
         </div>
-        <p className="text-xs text-text-muted" data-testid="agent-count">{rows.length} shown. Changes apply from the effective business date; earlier days stay with the previous team.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted" data-testid="agent-count">
+          <span className="font-semibold text-text-secondary">{rows.length} of {agents.length} shown</span>
+          {!archived && <span>Team and designation changes apply from the selected business date.</span>}
+          {(q || filter.team !== "all" || des !== "all") && (
+            <button className="ml-auto font-medium text-gold hover:underline" onClick={() => { setQ(""); setFilter({ team: "all" }); setDes("all"); }}>Clear filters</button>
+          )}
+        </div>
         <Table head={["Agent", "Team", "Designation", "Member since", "Actions"]} empty={!rows.length} testId="agent-directory">
           {rows.map((a) => {
             const t = teamOf(a.teamId);
@@ -500,7 +520,7 @@ function MembersTab({
                   <select
                     className={cn(inputClass, "h-8 w-auto py-0 text-xs")}
                     value={a.designation ?? ""}
-                    disabled={busy === a.userCode}
+                    disabled={archived || busy === a.userCode}
                     onChange={(e) => e.target.value && void act(a.userCode, "/api/admin/teams/designations", "POST", { userCode: a.userCode, designation: e.target.value }, `${a.name} is now ${DES[e.target.value as Designation]} from ${date}.`)}
                     aria-label={`Designation of ${a.name}`}
                     data-testid="member-designation"
@@ -513,9 +533,9 @@ function MembersTab({
                 <td className={cn(td, "text-text-muted")}>{a.since ?? "—"}</td>
                 <td className={td}>
                   <div className="flex flex-wrap gap-1.5">
-                    <GhostButton className="px-2.5 py-1 text-xs" disabled={busy === a.userCode || !activeTeams.some((x) => x.id !== a.teamId)} onClick={() => setMoving(a)} data-testid="member-transfer">
+                    {!archived && <GhostButton className="px-2.5 py-1 text-xs" disabled={busy === a.userCode || !activeTeams.some((x) => x.id !== a.teamId)} onClick={() => setMoving(a)} data-testid="member-transfer">
                       <ArrowRightLeft className="h-3.5 w-3.5" /> {a.teamId ? "Move" : "Assign"}
-                    </GhostButton>
+                    </GhostButton>}
                     {t && (
                       <GhostButton
                         className="px-2.5 py-1 text-xs"
@@ -523,10 +543,12 @@ function MembersTab({
                         onClick={() => window.confirm(`Remove ${a.name} from ${t.name} from ${date}? Their earlier days stay with ${t.name}.`) && void act(a.userCode, "/api/admin/teams/members", "DELETE", { userCode: a.userCode }, `${a.name} removed from ${t.name} from ${date}.`)}
                         data-testid="member-remove"
                       >
-                        <UserMinus className="h-3.5 w-3.5" /> Remove
+                        <UserMinus className="h-3.5 w-3.5" /> Unassign
                       </GhostButton>
                     )}
-                    <GhostButton className="px-2.5 py-1 text-xs" onClick={() => onHistory({ userCode: a.userCode, label: a.name })} data-testid="member-history">
+                    <AgentStatusButton userCode={a.userCode} name={a.name} active={!archived} teamId={a.teamId} disabled={busy === a.userCode}
+                      onSaved={async (message) => { setMsg(message); await reload(); }} />
+                    <GhostButton className="px-2.5 py-1 text-xs" aria-label={`Membership history for ${a.name}`} onClick={() => onHistory({ userCode: a.userCode, label: a.name })} data-testid="member-history">
                       <History className="h-3.5 w-3.5" />
                     </GhostButton>
                   </div>
@@ -537,33 +559,33 @@ function MembersTab({
         </Table>
       </Section>
 
-      <Section title={`Quick assign · ${view.unassigned.length} unassigned`} description="Assign an unassigned verified agent with a designation.">
-        <div className="grid gap-3 md:grid-cols-[1fr_12rem_11rem_auto] md:items-end">
-          <Field label="Agent">
+      {!archived && <Section title={`Quick assign · ${view.unassigned.length} unassigned`} description="Assign an unassigned verified agent with a designation." className="@container">
+        <div className="grid items-end gap-3 @lg:grid-cols-2 @4xl:grid-cols-[minmax(0,1fr)_12rem_11rem_auto]">
+          <StackedField label="Agent">
             <select className={inputClass} value={assign.userCode} onChange={(e) => setAssign({ ...assign, userCode: e.target.value })} data-testid="assign-agent">
               <option value="" className="bg-elevated">Choose an agent…</option>
               {view.unassigned.map((a) => (
                 <option key={a.userCode} value={a.userCode} className="bg-elevated">{a.name} · {a.userCode}{a.active ? "" : " (inactive)"}</option>
               ))}
             </select>
-          </Field>
-          <Field label="Team">
+          </StackedField>
+          <StackedField label="Team">
             <select className={inputClass} value={assign.teamId} onChange={(e) => setAssign({ ...assign, teamId: e.target.value })} data-testid="assign-team">
               <option value="" className="bg-elevated">Choose…</option>
               {activeTeams.map((t) => (
                 <option key={t.id} value={t.id} className="bg-elevated">{t.name}</option>
               ))}
             </select>
-          </Field>
-          <Field label="Designation">
+          </StackedField>
+          <StackedField label="Designation">
             <select className={inputClass} value={assign.designation} onChange={(e) => setAssign({ ...assign, designation: e.target.value as Designation })} data-testid="assign-designation">
               <option value="" className="bg-elevated">Keep current</option>
               <option value="senior" className="bg-elevated">{DES.senior}</option>
               <option value="junior" className="bg-elevated">{DES.junior}</option>
             </select>
-          </Field>
+          </StackedField>
           <PrimaryButton
-            disabled={!assign.userCode || !assign.teamId || busy === "assign"}
+            disabled={!view.unassigned.some((a) => a.userCode === assign.userCode) || !assign.teamId || busy === "assign"}
             onClick={() =>
               void act("assign", "/api/admin/teams/members", "POST", { userCode: assign.userCode, teamId: assign.teamId, designation: assign.designation || undefined }, "Agent assigned.").then(() => setAssign({ userCode: "", teamId: "", designation: "" }))
             }
@@ -572,7 +594,7 @@ function MembersTab({
             <ArrowRightLeft className="h-4 w-4" /> Assign
           </PrimaryButton>
         </div>
-      </Section>
+      </Section>}
 
       {moving && (
         <TransferDialog
@@ -632,23 +654,23 @@ function TransferDialog({
           <button onClick={onClose} className="rounded-lg p-1 text-text-muted hover:text-white" aria-label="Close"><X className="h-5 w-5" /></button>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Destination team">
+          <StackedField label="Destination team">
             <select className={inputClass} value={teamId} onChange={(e) => setTeamId(e.target.value)} data-testid="transfer-team">
               {teams.map((t) => (
                 <option key={t.id} value={t.id} className="bg-elevated">{t.name}</option>
               ))}
             </select>
-          </Field>
-          <Field label="Effective business date">
+          </StackedField>
+          <StackedField label="Effective business date">
             <input type="date" className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} data-testid="transfer-date" />
-          </Field>
-          <Field label="Designation">
+          </StackedField>
+          <StackedField label="Designation">
             <select className={inputClass} value={designation} onChange={(e) => setDesignation(e.target.value as Designation | "")} data-testid="transfer-designation">
               <option value="" className="bg-elevated">Keep {agent.designation ? DES[agent.designation] : "not set"}</option>
               <option value="senior" className="bg-elevated">{DES.senior}</option>
               <option value="junior" className="bg-elevated">{DES.junior}</option>
             </select>
-          </Field>
+          </StackedField>
         </div>
         {/* Preview of what will be written. */}
         <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-sm" data-testid="transfer-preview">

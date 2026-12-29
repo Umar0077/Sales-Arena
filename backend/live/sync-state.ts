@@ -63,10 +63,11 @@ async function read(pool: Pool): Promise<SyncState> {
     pool.query(`SELECT COUNT(*)::int n, MAX(updated_at) u, COALESCE(SUM(revision), 0)::int r FROM reward_programs`),
     pool.query(`SELECT key, value->>'revision' AS rev FROM admin_settings WHERE key IN ('arena.config', 'arena.screen.current', 'display.performance_mode')`),
     loadWheelCatalog(pool).then((c) => c.revision).catch(() => ""),
-    // Teams Arena configuration: teams, memberships and designations (any add / edit / transfer / removal).
+    // Include unassigned agents so a missed roster sync, archive or restore is recovered by polling.
     pool
       .query(
         `SELECT (SELECT COUNT(*) FROM teams WHERE slug IS NOT NULL)::text || ':' || COALESCE((SELECT MAX(updated_at)::text FROM teams WHERE slug IS NOT NULL), '') || ':' ||
+                (SELECT COUNT(*)::text || ':' || COALESCE(MAX(updated_at)::text, '') FROM agents) || ':' ||
                 (SELECT COUNT(*) FROM team_memberships)::text || ':' || COALESCE((SELECT MAX(updated_at)::text FROM team_memberships), '') || ':' ||
                 (SELECT COUNT(*) FROM agent_designations)::text || ':' || COALESCE((SELECT MAX(id)::text FROM agent_designations), '') AS fp`,
       )

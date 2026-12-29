@@ -12,7 +12,12 @@ export async function GET(req: NextRequest) {
   const auth = await requireAdmin(req);
   if (!auth.ok) return auth.response;
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 64);
-  const limit = Math.min(300, Math.max(1, Number(req.nextUrl.searchParams.get("limit")) || 50));
+  const limit = Math.min(300, Math.max(1, Math.trunc(Number(req.nextUrl.searchParams.get("limit")) || 50)));
+  const offset = Number(req.nextUrl.searchParams.get("offset") ?? "0");
+  if (!Number.isSafeInteger(offset) || offset < 0) return jsonError(400, "Invalid offset.");
+  // Agent Management needs the same editable (open) assignments shown in Team Management.
+  // Ordinary spin pickers keep today's effective membership and only list active agents.
+  const includeArchived = req.nextUrl.searchParams.get("includeArchived") === "true";
   const fresh = req.nextUrl.searchParams.get("fresh") === "true";
   try {
     const sync = await syncVerifiedClosers(auth.pool, { fresh }).catch(() => null);
@@ -34,17 +39,18 @@ export async function GET(req: NextRequest) {
              FROM team_memberships m
              JOIN teams t ON t.id = m.team_id AND t.slug IS NOT NULL
             WHERE m.user_code = a.user_code
-              AND m.effective_from <= (NOW() AT TIME ZONE $4)::date
-              AND (m.effective_to IS NULL OR m.effective_to > (NOW() AT TIME ZONE $4)::date)
+              AND CASE WHEN $5::boolean THEN m.effective_to IS NULL
+                       ELSE m.effective_from <= (NOW() AT TIME ZONE $4)::date
+                        AND (m.effective_to IS NULL OR m.effective_to > (NOW() AT TIME ZONE $4)::date) END
             ORDER BY m.effective_from DESC
             LIMIT 1
          ) tm ON TRUE
-        WHERE $1 = '' OR a.name ILIKE $2 OR a.user_code ILIKE $2
-        ORDER BY a.name ASC
-        LIMIT $3`,
-      [q, likePattern(q), limit, timezone],
+        WHERE ($5::boolean OR a.active) AND ($1 = '' OR a.name ILIKE $2 OR a.user_code ILIKE $2)
+        ORDER BY a.name, a.user_code
+        LIMIT $3 OFFSET $6`,
+      [q, likePattern(q), limit + 1, timezone, includeArchived, offset],
     );
-    return NextResponse.json({ ok: true, agents: rows, sync }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ ok: true, agents: rows.slice(0, limit), hasMore: rows.length > limit, sync }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     return errorResponse(err, "Could not load agents from the database.");
   }

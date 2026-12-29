@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { 
   Users, 
   Search, 
@@ -8,12 +8,12 @@ import {
   XCircle, 
   Disc3, 
   Gift, 
-  RefreshCw, 
   AlertCircle,
   ExternalLink,
   X
 } from "lucide-react";
 import { adminApi } from "@/frontend/components/admin/admin-api";
+import { AgentStatusButton, FetchAgentsButton, RosterTabs } from "@/frontend/components/admin/AgentRosterActions";
 import { useAdminSync } from "@/frontend/components/admin/AdminLiveSync";
 import { formatSalesCount } from "@/shared/sales/weighting";
 import Link from "next/link";
@@ -41,6 +41,7 @@ interface AgentRow {
 export default function AdminAgentsPage() {
   const [agents, setAgents] = useState<AgentRow[]>([]);
   const [search, setSearch] = useState("");
+  const [archived, setArchived] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -54,42 +55,32 @@ export default function AdminAgentsPage() {
   const [allocReason, setAllocReason] = useState("");
   const [allocating, setAllocating] = useState(false);
 
-  const loadAgents = useCallback(async (fresh = false) => {
-    setLoading(true);
-    const res = await adminApi<{ ok: boolean; agents: AgentRow[]; sync?: { created: number } | null }>(
-      `/api/admin/spins/agents?limit=250${fresh ? "&fresh=true" : ""}`,
-    );
-    setLoading(false);
-    if (res.ok) {
-      setAgents(res.data.agents);
-      setError(null);
-      if (fresh && res.data.sync && res.data.sync.created > 0) {
-        setActionMsg({
-          kind: "ok",
-          text: `Synced ${res.data.sync.created} new verified SafeQuote closer${res.data.sync.created === 1 ? "" : "s"} into Agent & Team Management.`,
-        });
-        setTimeout(() => setActionMsg(null), 5000);
+  const loadId = useRef(0);
+  const loadAgents = useCallback(async () => {
+    const id = ++loadId.current;
+    const rows: AgentRow[] = [];
+    for (;;) {
+      const res = await adminApi<{ agents: AgentRow[]; hasMore: boolean }>(
+        `/api/admin/spins/agents?limit=250&includeArchived=true&offset=${rows.length}`,
+      );
+      if (id !== loadId.current) return;
+      if (!res.ok) {
+        setError(res.error);
+        setLoading(false);
+        return;
       }
-    } else {
-      setError(res.error);
+      rows.push(...res.data.agents);
+      if (!res.data.hasMore || !res.data.agents.length) break;
     }
+    setAgents([...new Map(rows.map((a) => [a.user_code, a])).values()]);
+    setError(null);
+    setLoading(false);
   }, []);
 
   useEffect(() => {
-    let active = true;
-    adminApi<{ ok: boolean; agents: AgentRow[] }>("/api/admin/spins/agents?limit=250").then((res) => {
-      if (!active) return;
-      setLoading(false);
-      if (res.ok) {
-        setAgents(res.data.agents);
-      } else {
-        setError(res.error);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [salesRev, teamsRev]);
+    const timer = setTimeout(() => void loadAgents(), 0);
+    return () => clearTimeout(timer);
+  }, [loadAgents, salesRev, teamsRev]);
 
   const toggleEligibility = async (agent: AgentRow) => {
     setTogglingCode(agent.user_code);
@@ -147,29 +138,28 @@ export default function AdminAgentsPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return agents;
     return agents.filter(
-      (a) => a.name.toLowerCase().includes(q) || a.user_code.toLowerCase().includes(q)
+      (a) => a.active !== archived && (!q || a.name.toLowerCase().includes(q) || a.user_code.toLowerCase().includes(q))
     );
-  }, [agents, search]);
+  }, [agents, search, archived]);
 
   const totals = useMemo(() => {
     return {
-      closers: agents.length,
+      closers: agents.filter((a) => a.active).length,
       availableSpins: agents.reduce((acc, a) => acc + (a.available || 0), 0),
       validatedSales: agents.reduce((acc, a) => acc + (a.validated_sales || 0), 0),
-      eligibleClosers: agents.filter((a) => a.spin_eligible).length,
+      eligibleClosers: agents.filter((a) => a.active && a.spin_eligible).length,
     };
   }, [agents]);
 
   return (
     <div className="space-y-6">
       {/* Header & Overview Stats */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="font-heading text-xl font-bold text-white">Agent & Closer Management</h2>
           <p className="mt-1 text-sm text-text-muted">
-            Live closers synced with Safe Quote and PostgreSQL. View real-time sales counts, authoritative spin balances, and grant spins directly.
+            Manage SafeQuote closers, sales and spin balances.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -189,15 +179,11 @@ export default function AdminAgentsPage() {
             <span>Spin Management</span>
             <ExternalLink className="h-3 w-3" />
           </Link>
-          <button
-            onClick={() => void loadAgents(true)}
-            disabled={loading}
-            data-testid="agents-sync-btn"
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-xs font-bold text-white shadow-lg shadow-primary/20 transition-all disabled:opacity-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>Sync & Refresh Roster</span>
-          </button>
+          <FetchAgentsButton testId="agents-sync-btn" onResult={async (message, created) => {
+            setActionMsg(message);
+            if (created) { setArchived(false); setSearch(""); }
+            if (message.kind === "ok") await loadAgents();
+          }} />
         </div>
       </div>
 
@@ -226,11 +212,11 @@ export default function AdminAgentsPage() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="rounded-2xl border border-white/10 bg-elevated/80 p-4 backdrop-blur-md">
           <div className="flex items-center justify-between text-xs text-muted font-semibold">
-            <span>TOTAL CLOSERS</span>
+            <span>ACTIVE CLOSERS</span>
             <Users className="w-4 h-4 text-secondary" />
           </div>
           <div className="font-heading text-2xl font-bold text-white mt-1">{totals.closers}</div>
-          <div className="text-[11px] font-mono text-muted mt-0.5">Authoritative Safe Quote roster</div>
+          <div className="text-[11px] font-mono text-muted mt-0.5">SafeQuote roster</div>
         </div>
 
         <div className="rounded-2xl border border-white/10 bg-elevated/80 p-4 backdrop-blur-md">
@@ -262,19 +248,22 @@ export default function AdminAgentsPage() {
       </div>
 
       {/* Action Bar / Search */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center gap-4">
+        <RosterTabs archived={archived} activeCount={totals.closers} archivedCount={agents.length - totals.closers}
+          onChange={(next) => { setArchived(next); setSearch(""); }} />
         <div className="relative w-full sm:w-80">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
           <input
-            type="text"
+            type="search"
+            aria-label="Search agents"
             placeholder="Search by closer name or CLS code..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface border border-white/10 text-xs text-white placeholder-muted focus:outline-none focus:border-primary/50"
           />
         </div>
-        <span className="text-xs text-text-muted">
-          Showing {filtered.length} of {agents.length} closers
+        <span className="ml-auto text-xs text-text-muted">
+          Showing {filtered.length} of {archived ? agents.length - totals.closers : totals.closers} closers
         </span>
       </div>
 
@@ -304,7 +293,7 @@ export default function AdminAgentsPage() {
               ) : filtered.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-muted">
-                    {search ? `No closers match "${search}".` : "No agents recorded in the database yet."}
+                    {search ? `No closers match "${search}".` : archived ? "No archived agents." : "No active agents."}
                   </td>
                 </tr>
               ) : (
@@ -329,7 +318,7 @@ export default function AdminAgentsPage() {
                     </td>
 
                     <td className="py-3 px-4">
-                      {a.team_name ? (
+                      {archived ? <span className="text-text-muted">Archived</span> : a.team_name ? (
                         <span
                           className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
                           style={{
@@ -379,7 +368,7 @@ export default function AdminAgentsPage() {
                     </td>
 
                     <td className="py-3 px-4 text-center">
-                      <button
+                      {archived ? "—" : <button
                         onClick={() => toggleEligibility(a)}
                         disabled={togglingCode === a.user_code}
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all ${
@@ -400,22 +389,27 @@ export default function AdminAgentsPage() {
                             <span>Paused</span>
                           </>
                         )}
-                      </button>
+                      </button>}
                     </td>
 
                     <td className="py-3 px-4 text-right">
-                      <button
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                      {!archived && <button
                         onClick={() => {
                           setAllocatingAgent(a);
                           setAllocQty(1);
                           setAllocReason("Floor milestone bonus");
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-secondary/30 bg-secondary/10 hover:bg-secondary/20 text-secondary text-xs font-semibold transition-colors"
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border border-secondary/30 bg-secondary/10 hover:bg-secondary/20 text-secondary text-xs font-semibold transition-colors"
                         title="Allocate manual spin to this closer"
                       >
                         <Gift className="w-3.5 h-3.5" />
                         <span>Allocate Spin</span>
-                      </button>
+                      </button>}
+                      <AgentStatusButton userCode={a.user_code} name={a.name} active={a.active} teamId={a.team_id ?? null}
+                        disabled={togglingCode === a.user_code}
+                        onSaved={async (message) => { setActionMsg(message); await loadAgents(); }} />
+                      </div>
                     </td>
                   </tr>
                 ))
