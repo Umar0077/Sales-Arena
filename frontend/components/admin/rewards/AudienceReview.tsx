@@ -44,13 +44,8 @@ export function AudienceReview() {
   }, [load]);
   if (err) return <Notice kind="error">{err}</Notice>;
   if (!pv) return null;
-  const pending = pv.programs.filter((p) => p.audience === "all");
-  if (!pending.length)
-    return (
-      <Notice kind="ok">
-        <span data-testid="audience-done">Every programme has a Senior or Junior audience. Junior agents cannot earn Senior programmes.</span>
-      </Notice>
-    );
+  const rows = pv.programs.filter((p) => p.audience === "all" || (p.kind === "monthly" && p.audience === "senior"));
+  const hasPending = rows.some((p) => p.audience === "all");
   const apply = async () => {
     setBusy(true);
     const r = await adminApi<{ changed: Array<{ name: string }> }>("/api/admin/programs/audience", { method: "POST", body: { confirm: true, programIds: [...pick], reason } });
@@ -63,24 +58,29 @@ export function AudienceReview() {
   return (
     <Section
       title="Senior / Junior eligibility review (Owner)"
-      description="These programmes were created before Senior / Junior designations, so every agent (Juniors included) can still earn them. Review the impact, then move them to Senior-only. Nothing changes until you apply."
+      description="Review all-agent programmes before moving them to Senior-only. Monthly tiers already set to Senior-only are shown for reference. Nothing changes until you apply."
     >
       <div data-testid="audience-review" className="space-y-4">
         <Table head={["", "Programme", "Period", "Tier", "Now", "After", "Existing awards (unchanged)"]} testId="audience-programs">
-          {pending.map((p) => (
+          {rows.map((p) => (
             <tr key={p.id}>
               <td className={td}>
-                <input type="checkbox" checked={pick.has(p.id)} onChange={(e) => setPick((s) => { const n = new Set(s); if (e.target.checked) n.add(p.id); else n.delete(p.id); return n; })} aria-label={`Move ${p.name} to Senior-only`} />
+                {p.audience === "all" ? (
+                  <input type="checkbox" checked={pick.has(p.id)} onChange={(e) => setPick((s) => { const n = new Set(s); if (e.target.checked) n.add(p.id); else n.delete(p.id); return n; })} aria-label={`Move ${p.name} to Senior-only`} />
+                ) : <ShieldCheck className="h-4 w-4 text-secondary" aria-label="Already Senior-only" />}
               </td>
               <td className={cn(td, "font-medium text-white")}>{p.name}{!p.enabled && <span className="ml-2 text-xs text-text-muted">(paused)</span>}</td>
               <td className={td}>{p.kind}</td>
               <td className={td}>{p.salesRequired} sales · {p.currency} {p.amount.toLocaleString("en-US")}</td>
-              <td className={cn(td, "text-amber-200")}>All agents</td>
-              <td className={cn(td, "text-secondary")}>Senior only</td>
+              <td className={cn(td, p.audience === "all" ? "text-amber-200" : "text-secondary")}>{p.audience === "all" ? "All agents" : "Senior only"}</td>
+              <td className={cn(td, "text-secondary")}>{p.audience === "all" ? "Senior only" : "Unchanged"}</td>
               <td className={cn(td, "text-text-muted")}>{p.existingAwards.awards} award(s) · {p.currency} {p.existingAwards.effectiveAmount.toLocaleString("en-US")} effective</td>
             </tr>
           ))}
         </Table>
+        {!hasPending ? (
+          <Notice kind="ok"><span data-testid="audience-done">Every programme has a Senior or Junior audience. Junior agents cannot earn Senior programmes.</span></Notice>
+        ) : <>
         <div className="grid gap-2 text-sm" data-testid="audience-impact">
           <p className="flex items-start gap-2 text-text-secondary"><Users className="mt-0.5 h-4 w-4 shrink-0 text-secondary" /><span><b className="text-white">Keep qualifying (Senior):</b> {people(pv.impact.seniors)}</span></p>
           <p className="text-amber-200"><b>Stop qualifying for these programmes (Junior):</b> {people(pv.impact.juniorsWhoStopQualifying)}</p>
@@ -95,6 +95,7 @@ export function AudienceReview() {
           <ShieldCheck className="h-4 w-4" /> Make {pick.size} programme(s) Senior-only
         </PrimaryButton>
         {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+        </>}
       </div>
     </Section>
   );

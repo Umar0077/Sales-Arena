@@ -12,7 +12,7 @@ import { POST as applyRoute } from "@/app/api/admin/awards/recovery/route";
 import { POST as scanRoute } from "@/app/api/admin/awards/recovery/scan/route";
 import { POST as login } from "@/app/api/admin/auth/login/route";
 import { arenaBroadcaster, type ArenaBroadcastEvent } from "@/backend/events/broadcaster";
-import { createAdmin, pool, req, resetDatabase, sessionFrom, setSetting } from "./helpers";
+import { createAdmin, createAgent, pool, req, resetDatabase, sessionFrom, setSetting } from "./helpers";
 
 /**
  * Highest-achieved-tier bonuses. Tier values below are TEST FIXTURES mirroring the business configuration;
@@ -263,6 +263,64 @@ describe("highest achieved tier only (PostgreSQL supersession, no additive total
     const audit = (await pool().query(`SELECT details FROM audit_logs WHERE action = 'bonus_award.catch_up'`)).rows[0].details;
     expect(audit).toMatchObject({ from: { amount: 2000 }, to: { amount: 3000 }, incrementAmount: 1000 });
     expect((await scan(staff)).status).toBe(403); // Owner only
+  });
+
+  it("finds the new 35-credit monthly tier and only owes PKR 50,000 after a paid 30-credit award", async () => {
+    const to = today();
+    const from = `${to.slice(0, 7)}-01`;
+    const [lower] = await tiers("monthly", [[30, 350_000], [40, 450_000]], { audience: "senior" }, 32 * 24 * 60);
+    const syed = "TEST-ZAIDI";
+    const name = "Syed Ali Asghar Zaidi";
+    const group = { kind: "monthly", rewardGroup: "default", periodDate: to, announce: false };
+    for (const [userCode, agent, transactions] of [[syed, name, 36], ["TEST-BELOW", "Below threshold", 35]] as const) {
+      await createAgent(userCode, agent);
+      await pool().query("INSERT INTO agent_designations (user_code, designation, effective_from) VALUES ($1,'senior',$2)", [userCode, from]);
+      // Both agents have 34 full credits. One has two half credits, the other only one.
+      await pool().query(
+        `INSERT INTO validated_sales (id, case_id, user_code, agent_id, closer_name, validated_at, carrier, source, status)
+         SELECT a.user_code || '-' || n, a.user_code || '-' || n, a.user_code, a.id, a.name,
+                CASE WHEN n <= 30 THEN $3::timestamptz ELSE $4::timestamptz END,
+                CASE n WHEN 35 THEN 'Gerber Life' WHEN 36 THEN 'Corebridge Financial' ELSE 'Aetna' END, 'sse', 'validated'
+           FROM agents a CROSS JOIN generate_series(1, $2::int) AS n WHERE a.user_code = $1`,
+        [userCode, transactions, `${from}T00:00:00Z`, `${to}T00:00:00Z`],
+      );
+      const prior = await apply({ ...group, userCode, expectProgramId: lower.id });
+      expect(prior.status, prior.body.error).toBe(201);
+    }
+    const [paid] = await chain(syed, "monthly");
+    for (const status of ["approved", "paid"]) {
+      const result = await patchAward(req("/api/admin/awards/x", { method: "PATCH", body: { status }, ...as() }), { params: Promise.resolve({ id: encodeURIComponent(paid.id) }) });
+      expect(result.status).toBe(200);
+    }
+
+    // The missing tier is activated after these sales, while the neighbouring tiers were already active.
+    const [added] = await tiers("monthly", [[35, 400_000]], { audience: "senior" }, 0);
+    const find = async () => {
+      const r = await scanRoute(req("/api/admin/awards/recovery/scan", { method: "POST", body: { from, to, audience: "senior" }, ...as() }));
+      expect(r.status).toBe(200);
+      return r.json();
+    };
+    const { items, range } = await find();
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      userCode: syed, agentName: name, kind: "monthly", periodKey: `M:${to.slice(0, 7)}`,
+      existing: { salesRequired: 30, amount: 350_000, status: "paid" },
+      source: "recovery",
+      proposed: { programId: added.id, salesRequired: 35, creditedSales: 35, amount: 400_000, currency: "PKR", incrementAmount: 50_000, payableAmount: 50_000 },
+    });
+    expect(items[0].proposed.countedCaseIds).toHaveLength(36);
+    expect(items[0].approvalCaseIds).toHaveLength(36);
+    expect(await chain(syed, "monthly")).toHaveLength(1);
+    const request = { ...group, userCode: syed, notBefore: range.notBefore, notAfter: range.notAfter, expectProgramId: added.id };
+    const result = await apply(request);
+    expect(result.status, result.body.error).toBe(201);
+    expect(result.body.created).toMatchObject({ amount: 400_000, upgrade: true, incrementAmount: 50_000, payableAmount: 50_000 });
+    expect((await apply(request)).status).toBe(409);
+    expect((await find()).items).toEqual([]);
+    expect((await chain(syed, "monthly")).map((r) => [r.sales_required, r.status, Number(r.payable_amount), !!r.superseded_by])).toEqual([
+      [30, "paid", 350_000, true],
+      [35, "earned", 50_000, false],
+    ]);
   });
 
   it("the scan is limited to the approved range: sales needing approval outside it are excluded", async () => {

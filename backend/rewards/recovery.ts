@@ -111,12 +111,28 @@ export async function previewGroup(db: Db, input: GroupInput) {
   if (!programs.length) blockers.push("No active highest-tier program of this group applies to this agent in this period.");
 
   const sales = await loadTierSales(db, q.userCode, q.kind, q.rewardGroup, win);
-  const earliestAuto = programs.length ? Math.min(...programs.map((p) => automaticFrom(p, win, cutoff))) : Infinity;
+  // A sale automatic for an older tier can still need approval for a newly added tier.
+  // Preview the allowed window first, then classify against the actual upgrade.
+  const candidates = new Set(sales.filter((s) =>
+    (s.source !== "backfill" || q.includeBackfill) &&
+    (!q.notBefore || s.validatedAt >= q.notBefore) && (!q.notAfter || s.validatedAt <= q.notAfter),
+  ).map((s) => s.id));
+  const chain = await loadChain(db, q.userCode, q.kind, q.rewardGroup, win.key);
+  const caps = new Map<string, boolean>();
+  for (const p of programs)
+    if (p.maxTotalAwards !== null)
+      caps.set(p.id, Number((await db.query(`SELECT COUNT(*)::int AS n FROM bonus_awards WHERE program_id = $1 AND period_key = $2`, [p.id, win.key])).rows[0].n) >= p.maxTotalAwards);
+  const capFn = (id: string) => caps.get(id) === true;
+  const planAuto = planTierAward(achievedTiers(programs, sales, win, cutoff), chain, q.userCode, win.key, capFn);
+  const planFull = planTierAward(achievedTiers(programs, sales, win, cutoff, candidates), chain, q.userCode, win.key, capFn);
+  const needsApproval = !blockers.length && !!planFull && (!planAuto || planFull.program.salesRequired > planAuto.program.salesRequired);
+  const plan = blockers.length ? null : needsApproval ? planFull : planAuto;
+  const autoFrom = plan ? automaticFrom(plan.program, win, cutoff) : Math.min(...programs.map((p) => automaticFrom(p, win, cutoff)));
   const classified = sales.map((s) => {
     const t = s.validatedAt.getTime();
     let cls: SaleClass;
     if (s.approved) cls = "owner_approved";
-    else if (s.source !== "backfill" && t >= earliestAuto) cls = "counted_automatically";
+    else if (s.source !== "backfill" && t >= autoFrom) cls = "counted_automatically";
     else if (s.source === "backfill" && !q.includeBackfill) cls = "historical_import";
     else if ((q.notBefore && s.validatedAt < q.notBefore) || (q.notAfter && s.validatedAt > q.notAfter)) cls = "outside_range";
     else cls = "needs_approval";
@@ -124,16 +140,6 @@ export async function previewGroup(db: Db, input: GroupInput) {
   });
   const extra = new Set(classified.filter((s) => s.class === "needs_approval").map((s) => s.saleId));
 
-  const chain = await loadChain(db, q.userCode, q.kind, q.rewardGroup, win.key);
-  const caps = new Map<string, boolean>();
-  for (const p of programs)
-    if (p.maxTotalAwards !== null)
-      caps.set(p.id, Number((await db.query(`SELECT COUNT(*)::int AS n FROM bonus_awards WHERE program_id = $1 AND period_key = $2`, [p.id, win.key])).rows[0].n) >= p.maxTotalAwards);
-  const capFn = (id: string) => caps.get(id) === true;
-  const planAuto = programs.length ? planTierAward(achievedTiers(programs, sales, win, cutoff), chain, q.userCode, win.key, capFn) : null;
-  const planFull = programs.length ? planTierAward(achievedTiers(programs, sales, win, cutoff, extra), chain, q.userCode, win.key, capFn) : null;
-  const plan = blockers.length ? null : planFull;
-  const needsApproval = !!plan && (!planAuto || plan.program.salesRequired > planAuto.program.salesRequired);
   const effective = effectiveOf(chain)[0] ?? null;
   if (!plan && !blockers.length) notes.push(effective ? `The effective tier (${effective.programName}) is already the highest these sales reach.` : "The counted sales do not reach any tier.");
 
@@ -153,6 +159,7 @@ export async function previewGroup(db: Db, input: GroupInput) {
           programId: plan.program.id,
           programName: plan.program.name,
           salesRequired: plan.program.salesRequired,
+          creditedSales: plan.credits,
           amount: plan.program.amount,
           currency: plan.program.currency,
           previousAmount: plan.previousAmount,

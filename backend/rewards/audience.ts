@@ -18,12 +18,11 @@ import { COLS, ProgramError, publish, rowToProgram, snapshot, type RewardProgram
 export async function previewAudience(pool: Pool) {
   const programs = (await pool.query(`SELECT ${COLS} FROM reward_programs WHERE archived_at IS NULL ORDER BY kind, sales_required, created_at`)).rows.map((r) => rowToProgram(r));
   const today = await todayBusiness(pool);
-  const proposed = programs.filter((p) => p.audience === "all");
   const awards = (
     await pool.query(
       `SELECT program_id, COUNT(*)::int AS n, COALESCE(SUM(amount) FILTER (WHERE superseded_by IS NULL AND status NOT IN ('cancelled','reversed')), 0)::float AS effective
          FROM bonus_awards WHERE program_id = ANY($1) GROUP BY program_id`,
-      [proposed.map((p) => p.id)],
+      [programs.map((p) => p.id)],
     )
   ).rows;
   const awardOf = new Map(awards.map((a) => [a.program_id, { awards: a.n, effectiveAmount: Number(a.effective) }]));

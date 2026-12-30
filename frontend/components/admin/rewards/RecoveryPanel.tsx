@@ -11,6 +11,7 @@ interface Proposed {
   programId: string;
   programName: string;
   salesRequired: number;
+  creditedSales: number;
   amount: number;
   currency: string;
   previousAmount: number;
@@ -215,9 +216,14 @@ export function RecoveryPanel({ onCreated }: { onCreated: () => void }) {
                         <span className="text-emerald-300">+{money(i.proposed.currency, i.proposed.incrementAmount)}</span>
                         <div className="text-text-muted">payable {money(i.proposed.currency, i.proposed.payableAmount)}</div>
                       </td>
-                      <td className="px-3 py-2 font-mono text-[10px] text-text-muted">
-                        {i.proposed.countedCaseIds.join(", ")}
-                        {i.approvalCaseIds.length > 0 && <div className="text-amber-200">approve: {i.approvalCaseIds.join(", ")}</div>}
+                      <td className="px-3 py-2 text-text-muted">
+                        <div className="font-semibold text-white">{i.proposed.creditedSales} credits · {i.proposed.countedCaseIds.length} validated</div>
+                        {i.approvalCaseIds.length > 0 && <div className="text-amber-200">{i.approvalCaseIds.length} need approval</div>}
+                        <details>
+                          <summary className="cursor-pointer text-secondary">View transactions</summary>
+                          <div className="font-mono text-[10px]">{i.proposed.countedCaseIds.join(", ")}</div>
+                          {i.approvalCaseIds.length > 0 && <div className="font-mono text-[10px] text-amber-200">Approve: {i.approvalCaseIds.join(", ")}</div>}
+                        </details>
                         {i.excluded.length > 0 && <div title={i.excluded.map((x) => `${x.caseId}: ${x.reason}`).join("\n")}>{i.excluded.length} excluded</div>}
                       </td>
                       <td className="px-3 py-2"><button onClick={() => void showDetail(i)} className="text-secondary hover:underline">Details</button></td>
