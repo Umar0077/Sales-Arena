@@ -69,7 +69,7 @@ export function SoundDiagnostics() {
         ? { name: "Team Celebration Sounds", status: "FAIL", detail: "Teams Arena stinger switch is off.", fix: "Turn the team sale sound on (Admin → Teams Arena celebration settings)." }
         : !sale
           ? { name: "Team Celebration Sounds", status: "FAIL", detail: "On, but they also need Sale approved, which is off.", fix: "Tick Sale approved above." }
-          : { name: "Team Celebration Sounds", status: "PASS", detail: "Sigma and Panthers sounds enabled." },
+          : { name: "Team Celebration Sounds", status: "PASS", detail: "Sigma, Panthers and Alpha sounds enabled." },
     );
     // Cash bonus: each program's own sound category gates the trumpet.
     const programs = useRewardsStore.getState().programs.filter((p) => (p as { active?: boolean }).active !== false);
@@ -85,11 +85,11 @@ export function SoundDiagnostics() {
         ? { name: "Weekly Top Performer trumpet", status: "FAIL", detail: `Configured, but its category (${catName(wCat)}) is off.`, fix: `Tick ${catName(wCat)} above.` }
         : { name: "Weekly Top Performer trumpet", status: "PASS", detail: `Configured (category ${catName(wCat)}).` },
     );
-    // Assets: the trumpet file (HTTP + decode) and the engine's in-browser sounds (sale, Sigma, Panthers).
+    // Assets: the trumpet file (HTTP + decode) and the engine's in-browser sale and team sounds.
     const a = await checkAsset(CELEBRATION_SOUNDS.bonus.src);
     out.push(
       a.decoded
-        ? { name: "Sound assets", status: "PASS", detail: `Trumpet HTTP ${a.status}, decoded (${a.seconds.toFixed(1)} s). Sale, Sigma and Panthers sounds are generated in the browser (no download).` }
+        ? { name: "Sound assets", status: "PASS", detail: `Trumpet HTTP ${a.status}, decoded (${a.seconds.toFixed(1)} s). Sale and team sounds are generated in the browser (no download).` }
         : { name: "Sound assets", status: "FAIL", detail: `Trumpet ${a.status ? `HTTP ${a.status}` : "could not be fetched"}${a.error ? `: ${a.error}` : ""}; not decoded.`, fix: "Check the deployment contains public/audio/celebrations/cash-bonus-trumpet.wav." },
     );
     const ctx = Howler.ctx as AudioContext | undefined;
@@ -115,13 +115,14 @@ export function SoundDiagnostics() {
       ["Normal sale", engineOk && rd === "running"],
       ["Sigma", rd === "running"],
       ["Panthers", rd === "running"],
+      ["Alpha", rd === "running"],
       ["Cash bonus / Weekly Top trumpet", trumpetReady],
     ] as const;
     const bad = sched.filter(([, ok]) => !ok).map(([n]) => n);
     out.push(
       bad.length
         ? { name: "Scheduling through the Live Arena engine", status: rd === "running" ? "FAIL" : "WARNING", detail: `Not schedulable now: ${bad.join(", ")}.`, fix: rd === "running" ? "Reload the page; if it persists, the browser cannot decode the sound." : "Audio is not allowed yet in this browser (see above)." }
-        : { name: "Scheduling through the Live Arena engine", status: "PASS", detail: "All four sounds are loaded and can be scheduled (use the previews to listen)." },
+        : { name: "Scheduling through the Live Arena engine", status: "PASS", detail: "All celebration sounds can be scheduled. Use the previews to listen." },
     );
     const d = audioEngine.diag;
     const c = celebrationSoundDiagnostics();

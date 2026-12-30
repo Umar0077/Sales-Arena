@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { sse } from "./cub-helpers";
-import { TWO, display, openTeams } from "./teams-ui-helpers";
+import { TWO, displayWithSummary as display, openTeams } from "./teams-ui-helpers";
 import { installSoundRecorder, playedSounds } from "./sound-recorder";
 
 /**
@@ -63,7 +63,7 @@ for (const mode of ["daily", "weekly", "monthly"] as const) {
     await openScreen(page, mode);
     await allowAudio(page);
     d.stream(sale("UI-SIGMA-0", "Arsam Idrees", TEAM.sigma).text, 2); // delivered, then redelivered after a reconnect
-    await expect(page.getByText("SALE VALIDATED!")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("sale-celebration-popup")).toBeVisible();
     await page.waitForTimeout(4000);
     expect(await played(page)).toEqual(["sale"]);
   });
@@ -222,7 +222,7 @@ test("Admin sound test on a display: one short test sound and a real acknowledge
     expect(acks[0].result.played).toBe(expectPlayed);
     expect(acks[0].result.reason).toMatch(reason);
     expect(await played(page)).toEqual(expectPlayed ? ["sale"] : []);
-    await expect(page.getByText("SALE VALIDATED!")).toHaveCount(0);
+    await expect(page.getByTestId("sale-celebration-popup")).toHaveCount(0);
     await ctx.close();
   }
 });

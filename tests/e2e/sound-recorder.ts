@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
  * Test-only observer of what the Live Arena actually plays, WITHOUT touching the app's audio code:
  *  - the original synthesized sounds (validated sale, Sigma / Panthers stingers) play through Howler: every
  *    Howl.play() is recorded and identified by the rendered sound's length (sale 1.1 s, Sigma "royal" 2.4 s,
- *    Panthers "electric" 1.9 s, other teams "neutral" 1.5 s; anything else is listed by its length);
+ *    Panthers "electric" 1.9 s, Alpha "howl" 2.2 s, other teams "neutral" 1.5 s; anything else is listed by its length);
  *  - the cash bonus trumpet plays through the celebration sound player, which records its own decisions.
  */
 export async function installSoundRecorder(page: Page) {
@@ -37,7 +37,7 @@ export function playedSounds(page: Page): Promise<string[]> {
     };
     const name = (d: number) => {
       const r = Math.round(d * 10) / 10;
-      return r === 1.1 ? "sale" : r === 2.4 ? "sigma" : r === 1.9 ? "panthers" : r === 1.5 ? "team" : `other:${r}s`;
+      return r === 1.1 ? "sale" : r === 2.4 ? "sigma" : r === 1.9 ? "panthers" : r === 2.2 ? "alpha" : r === 1.5 ? "team" : `other:${r}s`;
     };
     const howl = (w.__howlPlays ?? []).map((p) => ({ n: name(p.h._duration ?? 0), at: p.at }));
     const bonus = (w.__celebrationSounds ?? []).filter((r) => r.result === "played").map((r) => ({ n: r.id, at: r.at }));

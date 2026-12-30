@@ -264,10 +264,27 @@ export const CUB_SOUNDS: Record<CubSound, () => Float32Array> = {
  * Teams Arena sale stingers (original, synthesized here; nothing licensed or sampled).
  *  royal:    Sigma, golden lion: timpani hit + a broad brass major chord + bright bells.
  *  electric: Panthers: a rising zap and noise sweep, a punchy hit, quick ascending brass stabs.
+ *  howl:     Alpha: a rising call over a double drum hit, resolving into brass and bells.
  *  neutral:  any other team: one hit and a short bright arpeggio.
  */
-export type TeamStinger = "royal" | "electric" | "neutral";
+export type TeamStinger = "royal" | "electric" | "howl" | "neutral";
+
+function alphaCall(festive: boolean) {
+  const m = new Mixer(2.2);
+  m.boom(0, 0.48, 130, 49, 0.4).boom(0.52, 0.72, 105, 37, 0.48);
+  m.noise(0, 0.78, { gain: 0.08, from: 550, to: 3600, attack: 0.36 });
+  // A rising open fifth, answered by a sustained D major chord.
+  for (const n of [-12, -5]) {
+    m.tone(NOTE(n), 0.03, 0.52, { gain: 0.14, glideTo: NOTE(n + 5), attack: 0.18, release: 0.09, vibrato: 0.008 });
+  }
+  [-19, -12, -7, -3, 0, 5].forEach((n) => m.tone(NOTE(n), 0.52, 1.42, { wave: "brass", gain: 0.08, attack: 0.04, release: 1.1 }));
+  [5, 12, 17].forEach((n, i) => m.pluck(NOTE(n), 0.54 + i * 0.095, 1.32, 0.13, "bell", 3.5));
+  if (festive) addSleighBells(m, [0, 0.26, 0.52, 0.71, 0.9]);
+  return m.space(0.26).finish(0.85);
+}
+
 export const TEAM_STINGERS: Record<TeamStinger, () => Float32Array> = {
+  howl: () => alphaCall(false),
   royal: () => {
     const m = new Mixer(2.4);
     m.boom(0, 0.7, 120, 38, 0.5).boom(0.42, 0.6, 105, 36, 0.38);
@@ -416,6 +433,7 @@ export const CHRISTMAS_CUB_SOUNDS: Record<CubSound | ChristmasCubExtraSound, () 
 };
 
 export const CHRISTMAS_TEAM_STINGERS: Record<TeamStinger, () => Float32Array> = {
+  howl: () => alphaCall(true),
   royal: () => {
     const m = new Mixer(2.4);
     m.boom(0, 0.68, 120, 38, 0.48).boom(0.42, 0.58, 105, 36, 0.36);

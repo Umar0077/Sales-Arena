@@ -56,6 +56,17 @@ export const MONTH: Figs = {
   panthers: [[2, 4], [2, 3], [1, 4], [0, 1]],
 };
 
+// LiveDataGate waits for the initial sales summary before it mounts the Teams screen.
+export async function displayWithSummary(...args: Parameters<typeof display>) {
+  const [page] = args;
+  const data = { range: { from: null, to: null }, submitted: 0, validated: 0, rawValidated: 0, closeRate: 0,
+    returned: 0, rejected: 0, activeClosers: 0, premium: { total: 0, average: 0 } };
+  await page.route("**/api/arena/summary**", (r) => r.fulfill({ json: { ok: true, mode: "production", data } }));
+  await page.route("**/api/arena/closers**", (r) => r.fulfill({ json: { ok: true, closers: [] } }));
+  await page.route("**/api/arena/recent-sales**", (r) => r.fulfill({ json: { ok: true, sales: [] } }));
+  return display(...args);
+}
+
 /** A display with no database behind it: global settings, cub activity, standings and the stream come from the test. */
 export async function display(page: Page, opts: { figs?: Figs; cub?: boolean; slugs?: string[]; values?: Record<string, unknown> } = {}) {
   const st = { figs: opts.figs ?? MONTH, slugs: opts.slugs ?? ["alpha", "panthers", "sigma"], requests: [] as string[], events: "", deliveries: 0, served: 0 };

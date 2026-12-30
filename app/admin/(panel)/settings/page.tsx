@@ -18,6 +18,7 @@ import type {
 import { audioEngine } from "@/frontend/audio/engine";
 import { playCelebrationSound } from "@/frontend/audio/celebration-sounds";
 import { playTeamStinger } from "@/frontend/audio/team-stingers";
+import { themeFor } from "@/shared/teams/celebration";
 import {
   formatSaleAnnouncement,
   listAvailableVoices,
@@ -36,11 +37,12 @@ import { SoundDiagnostics } from "@/frontend/components/admin/SoundDiagnostics";
 import { cn } from "@/shared/utils";
 
 /** Admin previews: exactly the sounds the Live Arena plays for each notification. */
-type CelebrationPreview = "sale" | "sigma" | "panthers" | "bonus";
+type CelebrationPreview = "sale" | "sigma" | "panthers" | "alpha" | "bonus";
 const CELEBRATION_PREVIEWS: Array<[CelebrationPreview, string, string]> = [
   ["sale", "Preview Normal Sale Sound", "The validated-sale sound (Sale approved)"],
   ["sigma", "Preview Sigma Lion Sound", "Team Sigma celebration sound"],
   ["panthers", "Preview Panthers Sound", "Team Panthers celebration sound"],
+  ["alpha", "Preview Alpha Wolf Sound", "Team Alpha celebration sound"],
   ["bonus", "Preview Cash Bonus Sound", "Cash bonus: trumpet celebration"],
 ];
 
@@ -171,7 +173,7 @@ export default function AppearanceSoundPage() {
       const st = useSettingsStore.getState();
       if (id === "sale") audioEngine.play("sale");
       else if (id === "bonus") playCelebrationSound("bonus", { allowed: st.soundEnabled !== false });
-      else playTeamStinger(id === "sigma" ? "lion" : "panther", { soundEnabled: st.soundEnabled, saleCategory: true, teamSaleSound: true });
+      else playTeamStinger(themeFor({ slug: id }), { soundEnabled: st.soundEnabled, saleCategory: true, teamSaleSound: true });
     }, 60);
   };
 
@@ -451,7 +453,7 @@ export default function AppearanceSoundPage() {
         <div className="space-y-2 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3" data-testid="celebration-sound-previews">
           <p className="text-sm font-semibold text-white">Celebration sounds</p>
           <p className="text-xs text-text-muted">
-            The exact sounds the Live Arena plays (validated sale, Team Sigma, Team Panthers, cash bonus trumpet). Preview plays on this screen only
+            The exact sounds the Live Arena plays (validated sale, Team Sigma, Team Panthers, Team Alpha, cash bonus trumpet). Preview plays on this screen only
             and creates no sale, bonus or spin. They follow Sound effects, Master volume and the categories above (Sale approved for sales and team
             sounds; the bonus program&apos;s category for bonuses). Spin &amp; Win sounds are separate and unchanged.
           </p>

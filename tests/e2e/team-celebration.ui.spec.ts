@@ -1,7 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import type { SaleTeamInfo } from "@/shared/teams/celebration";
 import { sse } from "./cub-helpers";
-import { MONTH, TWO, display, errorsOf, openTeams, type Figs } from "./teams-ui-helpers";
+import { installSoundRecorder, playedSounds } from "./sound-recorder";
+import { MONTH, TWO, displayWithSummary as display, errorsOf, openTeams, type Figs } from "./teams-ui-helpers";
 
 /**
  * Teams Arena team-sale celebrations, run WITHOUT a database (playwright.ui.config.ts). The live stream, the
@@ -22,7 +24,7 @@ const TEAM = {
 const iso = (ms: number) => new Date(ms).toISOString();
 let seq = 0;
 /** A genuine committed sale as the server publishes it (with its team attribution, or `team` left out / null). */
-function saleEvent(o: { caseId?: string; userCode: string; closer: string; team?: (typeof TEAM)[keyof typeof TEAM] | null; omitTeam?: boolean }) {
+function saleEvent(o: { caseId?: string; userCode: string; closer: string; team?: SaleTeamInfo | null; omitTeam?: boolean }) {
   const now = Date.now();
   const caseId = o.caseId ?? `TC-${now}-${seq++}`;
   const payload: Record<string, unknown> = { caseId, userCode: o.userCode, closerName: o.closer, validatedAt: iso(now - 2500), source: "sse", firstSeenAt: iso(now - 300), storedAt: iso(now - 200), broadcastAt: iso(now - 100) };
@@ -50,10 +52,10 @@ async function watch(page: Page) {
           tc.themes.push(e.dataset.theme ?? "");
         }
       }
-      const text = document.body?.innerText ?? "";
-      const c = text.includes("SALE VALIDATED!");
-      // Standard cards, counted per closer (consecutive cards keep the same "SALE VALIDATED!" title).
-      for (const m of text.matchAll(/([^\n·]+?) · \+1 Validated Sale/g)) if (!tc.cardNames.includes(m[1].trim())) tc.cardNames.push(m[1].trim());
+      const popup = document.querySelector('[data-testid="sale-celebration-popup"]');
+      const c = !!popup;
+      const closer = popup?.querySelector('[data-testid="sale-celebration-agent"]')?.textContent?.trim();
+      if (closer && !tc.cardNames.includes(closer)) tc.cardNames.push(closer);
       const b = !!document.querySelector('[data-testid="bonus-popup"]');
       if (c && !card) tc.cards++;
       if (b && !bonus) tc.bonus++;
@@ -147,6 +149,40 @@ test("Panthers sale on Teams Arena → black panther, official Panthers crest; c
   expect(errors).toEqual([]);
 });
 
+test("active Alpha sale shows the supplied wolf, agent and crest with one sound even on redelivery", async ({ page }) => {
+  const errors = errorsOf(page);
+  await watch(page);
+  await installSoundRecorder(page);
+  const d = await display(page);
+  await page.route("**/api/arena/agent-emojis?agent=*", (r) => r.fulfill({ json: {
+    url: new URL(r.request().url()).searchParams.get("agent") === "UI-ALPHA-0" ? "/api/arena/agent-emojis/test-alpha" : null,
+  } }));
+  await page.route("**/api/arena/agent-emojis/test-alpha", (r) => r.fulfill({ contentType: "image/png", path: "assets/Emojis of Agents/Rehan Ali-Photoroom.png" }));
+  await openTeams(page, 3);
+  await page.mouse.click(5, 300);
+  await page.waitForTimeout(1200);
+  const sale = saleEvent({ userCode: "UI-ALPHA-0", closer: "Rehan Ali", team: { ...TEAM.alpha, active: true } });
+  d.stream(sale.text, 2);
+  const cel = page.getByTestId("team-celebration");
+  await expect(cel).toHaveAttribute("data-theme", "wolf");
+  await expect(cel.getByTestId("team-celebration-headline")).toHaveText("TEAM ALPHA GOT A SALE!");
+  await expect(cel.getByTestId("team-celebration-agent")).toHaveText("Rehan Ali");
+  await expect(cel.getByAltText("Rehan Ali emoji")).toBeVisible();
+  await expect(cel.getByTestId("team-celebration-crest")).toHaveAttribute("src", "/teams/team-alpha.webp");
+  const wolf = cel.getByAltText("Team Alpha wolf emblem");
+  await expect(wolf).toHaveAttribute("src", "/teams/celebrations/alpha-wolf-emblem.webp");
+  await expect(wolf).toHaveJSProperty("naturalWidth", 1650);
+  await expect(wolf).toHaveCSS("object-fit", "contain");
+  await expect(cel.locator(".tc-emblem-backlight")).toHaveCSS("background-image", /radial-gradient/);
+  await page.waitForTimeout(1900);
+  await page.screenshot({ path: `${SHOTS}/alpha-wolf.png` });
+  await expect(cel).toBeHidden({ timeout: 10_000 });
+  expect(await tc(page)).toMatchObject({ cases: [`celeb_sale_${sale.caseId}`], cards: 0, maxTeam: 1, themes: ["wolf"] });
+  expect((await playedSounds(page)).filter((n) => n !== "other:0.1s")).toEqual(["alpha"]);
+  expect(await page.evaluate(() => document.documentElement.dataset.teamStinger)).toBe("played");
+  expect(errors).toEqual([]);
+});
+
 test("a team created later (no preset mascot, no logo) → its own crest celebration with initials; dynamic headline", async ({ page }) => {
   const errors = errorsOf(page);
   await watch(page);
@@ -187,14 +223,15 @@ test("unsafe attribution on Teams Arena → the standard sale card, never a team
 });
 
 for (const mode of ["daily", "weekly", "monthly"] as const) {
-  test(`${mode}: a Sigma / Panthers sale shows the ORIGINAL sale card, never the team celebration`, async ({ page }) => {
+  test(`${mode}: a team sale shows the standard sale card, never the team celebration`, async ({ page }) => {
     const errors = errorsOf(page);
     await watch(page);
     const d = await display(page, { slugs: TWO });
     await openScreen(page, mode);
-    d.stream(saleEvent({ userCode: "UI-SIGMA-0", closer: "Arsam Idrees", team: mode === "weekly" ? TEAM.panthers : TEAM.sigma }).text);
-    await expect(page.getByText("SALE VALIDATED!")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText("Arsam Idrees · +1 Validated Sale — great work!")).toBeVisible();
+    const team = mode === "weekly" ? TEAM.panthers : mode === "monthly" ? { ...TEAM.alpha, active: true } : TEAM.sigma;
+    d.stream(saleEvent({ userCode: `UI-${team.slug.toUpperCase()}-0`, closer: "Arsam Idrees", team }).text);
+    await expect(page.getByTestId("sale-celebration-popup")).toBeVisible();
+    await expect(page.getByTestId("sale-celebration-agent")).toHaveText("Arsam Idrees");
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${SHOTS}/regression-${mode}-sale-card.png` });
     await expect(page.getByTestId("team-celebration")).toHaveCount(0);
@@ -208,7 +245,7 @@ test("Spin & Win: unchanged (standard sale card, no team celebration)", async ({
   const d = await display(page, { slugs: TWO });
   await openScreen(page, "spin");
   d.stream(saleEvent({ userCode: "UI-SIGMA-0", closer: "Arsam Idrees", team: TEAM.sigma }).text);
-  await expect(page.getByText("SALE VALIDATED!")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("sale-celebration-popup")).toBeVisible();
   await expect(page.getByTestId("team-celebration")).toHaveCount(0);
 });
 
@@ -226,7 +263,7 @@ test("two displays, same sale: Teams Arena shows the lion, Daily shows the sale 
   da.stream(s.text);
   db.stream(s.text);
   await expect(a.getByTestId("team-celebration")).toHaveAttribute("data-theme", "lion", { timeout: 15_000 });
-  await expect(b.getByText("SALE VALIDATED!")).toBeVisible({ timeout: 15_000 });
+  await expect(b.getByTestId("sale-celebration-popup")).toBeVisible();
   await expect(b.getByTestId("team-celebration")).toHaveCount(0);
   await a.waitForTimeout(6500);
   expect((await tc(a)).cards).toBe(0);

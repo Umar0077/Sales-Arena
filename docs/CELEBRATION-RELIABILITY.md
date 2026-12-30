@@ -67,7 +67,7 @@ and uses the player below:
 * **Lite display** = Performance mode (Admin → Global Display Performance), or Auto on a weak device (existing
   device check) or on a display **measured** to struggle: frame pacing is recorded while each celebration plays,
   and two of the last three below ~40 fps switch later celebrations to Lite for that session.
-* **Lite keeps** the lion / panther emblem, the headline, the closer, the team total and the sound. It drops the 3D
+* **Lite keeps** the lion, panther or wolf emblem, the headline, the closer, the team total and the sound. It drops the 3D
   entrance, parallax and light pass, uses fewer confetti particles, and the bonus popup skips its full-screen
   backdrop blur.
 * **Reduced motion** (viewer preference) is honoured on its own: the still composition, opacity only.

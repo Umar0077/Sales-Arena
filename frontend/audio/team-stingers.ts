@@ -17,7 +17,13 @@ const howls: Partial<Record<TeamStinger, Howl>> = {};
 const christmasHowls: Partial<Record<TeamStinger, Howl>> = {};
 let current: { howl: Howl; id: number } | null = null;
 
-export const stingerFor = (theme: CelebrationTheme): TeamStinger => (theme === "lion" ? "royal" : theme === "panther" ? "electric" : "neutral");
+const STINGER_BY_THEME: Record<CelebrationTheme, TeamStinger> = {
+  lion: "royal",
+  panther: "electric",
+  wolf: "howl",
+  crest: "neutral",
+};
+export const stingerFor = (theme: CelebrationTheme): TeamStinger => STINGER_BY_THEME[theme];
 
 function get(kind: TeamStinger, christmas = false): Howl | null {
   if (typeof window === "undefined") return null;
@@ -83,7 +89,9 @@ export function playTeamStingerWithCompletion(
       if (current) current.howl.stop(current.id);
       const id = howl.play();
       current = { howl, id };
-      const rawDur = typeof howl.duration === "function" ? howl.duration(id) : 0;
+      // Each stinger is a whole clip. On first play its sprite may not exist until decoding finishes.
+      // The clip duration returns zero while loading, so the bounded fallback still waits for "end".
+      const rawDur = howl.duration();
       const maxWait = Math.min(3000, Math.max(1200, Number.isFinite(rawDur) && rawDur > 0 ? Math.ceil(rawDur * 1000) + 120 : 2500));
       let settled = false;
       const done = () => {

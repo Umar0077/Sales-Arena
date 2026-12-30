@@ -20,8 +20,8 @@ export interface SaleTeamInfo {
   businessDate: string;
 }
 
-/** Celebration themes. A preset mascot exists only for the official Sigma and Panthers identities. */
-export type CelebrationTheme = "lion" | "panther" | "crest";
+/** Official mascot themes and the fallback for teams without a preset. */
+export type CelebrationTheme = "lion" | "panther" | "wolf" | "crest";
 
 /**
  * Preset mascot themes, keyed by the team's stable slug (not by its display name, which an Admin can edit).
@@ -32,6 +32,7 @@ export type CelebrationTheme = "lion" | "panther" | "crest";
 export const MASCOT_THEMES: Readonly<Record<string, CelebrationTheme>> = Object.freeze({
   sigma: "lion",
   panthers: "panther",
+  alpha: "wolf",
 });
 
 export function themeFor(team: Pick<SaleTeamInfo, "slug">): CelebrationTheme {

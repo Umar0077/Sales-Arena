@@ -32,12 +32,14 @@ const PERIOD_WORD: Record<string, string> = { day: "today", week: "this week", m
 export const EMBLEM_ART: Readonly<Record<Exclude<CelebrationTheme, "crest">, { src: string; alt: string }>> = Object.freeze({
   lion: { src: "/teams/celebrations/sigma-lion-emblem.webp", alt: "Team Sigma lion emblem" },
   panther: { src: "/teams/celebrations/panthers-panther-emblem.webp", alt: "Team Panthers panther emblem" },
+  wolf: { src: "/teams/celebrations/alpha-wolf-emblem.webp", alt: "Team Alpha wolf emblem" },
 });
 
-/** Theme light: Sigma warm gold, Panthers electric cyan / violet, other teams their own colours. */
+/** Each official emblem has its own lighting. Other teams use their configured colours. */
 const PALETTE: Record<CelebrationTheme, { a: string; b: string; text: string }> = {
   lion: { a: "#F5C451", b: "#B88924", text: "linear-gradient(180deg,#FFF7DA 0%,#FFE08F 50%,#E9B04A 100%)" },
   panther: { a: "#27D5FF", b: "#5B9BD5", text: "linear-gradient(180deg,#FFFFFF 0%,#D6F7FF 50%,#A8C0D8 100%)" },
+  wolf: { a: "#22D3FF", b: "#3B82F6", text: "linear-gradient(180deg,#FFFFFF 0%,#C2F9FF 48%,#60CFFF 100%)" },
   crest: { a: "#5B9BD5", b: "#A8C0D8", text: "linear-gradient(180deg,#FFFFFF 0%,#E3EEF9 60%,#A8C0D8 100%)" },
 };
 
@@ -68,7 +70,7 @@ function Crest({ src, name, color, className }: { src: string | null; name: stri
 
 /**
  * The Owner's emblem on a lit glass plate. The emblems are transparent line art (black on transparent): a backlight
- * behind them (warm for Sigma, cool for Panthers) shows them clearly on the dark arena. The artwork itself is shown
+ * behind them shows them clearly on the dark arena. The artwork itself is shown
  * as is, fitted whole (object-fit: contain). Motion is layered (plate, artwork and light move at different depths),
  * not character animation.
  */
@@ -77,10 +79,9 @@ function Emblem({ theme, name }: { theme: Exclude<CelebrationTheme, "crest">; na
   return (
     <div className="tc-emblem" data-testid="team-emblem" data-emblem={theme}>
       <div className="tc-emblem-plate">
-        {/* light behind the artwork (the panther PNG is transparent: its black linework is lit from behind) */}
         <div className="tc-emblem-backlight" aria-hidden />
         <div className="tc-emblem-art">
-          {/* eslint-disable-next-line @next/next/no-img-element -- static Owner artwork, shown at its own 16:9 proportions */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- static Owner artwork, shown at its original proportions */}
           <img src={art.src} alt={art.alt.replace(/^Team \w+/, name)} className="tc-emblem-img" draggable={false} data-testid="team-emblem-img" />
         </div>
         <div className="tc-emblem-light" aria-hidden />
@@ -476,13 +477,15 @@ export function CelebrationPortal({ children, onExitComplete }: { children: Reac
 }
 
 /** Admin preview: local to the Admin's own screen (no request, no stream event, no data), sound on click. */
-export function previewItem(kind: "lion" | "panther" | "crest"): TeamCelebrationItem {
-  const team =
-    kind === "lion"
-      ? { id: "preview-sigma", slug: "sigma", name: "Team Sigma", logoUrl: "/teams/team-sigma.webp", color: "#F5C451", accentSecondary: "#B88924" }
-      : kind === "panther"
-        ? { id: "preview-panthers", slug: "panthers", name: "Team Panthers", logoUrl: "/teams/team-panthers.webp", color: "#27D5FF", accentSecondary: "#5B9BD5" }
-        : { id: "preview-generic", slug: "preview-generic", name: "Team Nova", logoUrl: null, color: "#36E0B5", accentSecondary: "#27D5FF" };
+const PREVIEW_TEAMS = {
+  lion: { id: "preview-sigma", slug: "sigma", name: "Team Sigma", logoUrl: "/teams/team-sigma.webp", color: PALETTE.lion.a, accentSecondary: PALETTE.lion.b },
+  panther: { id: "preview-panthers", slug: "panthers", name: "Team Panthers", logoUrl: "/teams/team-panthers.webp", color: PALETTE.panther.a, accentSecondary: PALETTE.panther.b },
+  wolf: { id: "preview-alpha", slug: "alpha", name: "Team Alpha", logoUrl: "/teams/team-alpha.webp", color: PALETTE.wolf.a, accentSecondary: PALETTE.wolf.b },
+  crest: { id: "preview-generic", slug: "preview-generic", name: "Team Nova", logoUrl: null, color: "#36E0B5", accentSecondary: "#27D5FF" },
+};
+
+export function previewItem(kind: CelebrationTheme): TeamCelebrationItem {
+  const team = PREVIEW_TEAMS[kind];
   const now = new Date().toISOString();
   return {
     event: { id: `preview_${kind}_${Date.now()}`, tier: "sale", headline: "", subline: "", agentId: null, agentName: "Sample Agent", teamName: team.name, teamColor: team.color, value: null, createdAt: now, preview: true },
@@ -493,7 +496,7 @@ export function previewItem(kind: "lion" | "panther" | "crest"): TeamCelebration
   };
 }
 
-export function playPreviewSound(kind: "lion" | "panther" | "crest") {
+export function playPreviewSound(kind: CelebrationTheme) {
   audioEngine.unlock();
   const s = useSettingsStore.getState();
   // A tick later: the click has just resumed the audio context.

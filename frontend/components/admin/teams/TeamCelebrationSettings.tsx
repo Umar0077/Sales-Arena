@@ -5,7 +5,7 @@ import { saveSettings } from "@/frontend/admin/global-settings";
 import { useSettingsStore } from "@/frontend/stores/settings-store";
 import { Section, Toggle, Choice, GhostButton } from "@/frontend/components/admin/ui";
 import { CelebrationPortal, TeamSaleCelebrationView, previewItem, playPreviewSound, useMotionLevel } from "@/frontend/components/arena/teams/TeamSaleCelebration";
-import { celebrationMs } from "@/shared/teams/celebration";
+import { celebrationMs, type CelebrationTheme } from "@/shared/teams/celebration";
 import type { TeamCelebrationItem } from "@/frontend/stores/team-celebration-store";
 
 /**
@@ -24,7 +24,7 @@ export function TeamCelebrationSettings() {
     return () => clearTimeout(t);
   }, [preview, motionLevel]);
 
-  const show = (kind: "lion" | "panther" | "crest") => {
+  const show = (kind: CelebrationTheme) => {
     setPreview(previewItem(kind));
     playPreviewSound(kind);
   };
@@ -32,7 +32,7 @@ export function TeamCelebrationSettings() {
   return (
     <Section
       title="Teams Arena sale celebrations"
-      description="Teams Arena only. A validated sale of a competing team plays that team's celebration instead of the sale card (Sigma: lion emblem, Panthers: panther emblem, any other team: its own crest). Daily, Weekly, Monthly and Spin & Win keep their existing popups. Bonuses are unchanged and always shown."
+      description="On Teams Arena, a validated sale celebrates the competing team with Sigma’s lion, Panthers’ panther, Alpha’s wolf or another team’s crest. Daily, Weekly, Monthly and Spin & Win keep their existing popups. Bonuses are unchanged and always shown."
     >
       <Toggle label="Team sale celebrations" hint="Off: Teams Arena shows the standard sale card, like the other screens." checked={s.teamSaleCelebrations} onChange={(v) => saveSettings({ teamSaleCelebrations: v })} />
       <Toggle label="Team celebration sounds" hint="Also follows the master sound switch, the volume and the Sale sound category." checked={s.teamSaleSound} onChange={(v) => saveSettings({ teamSaleSound: v })} />
@@ -48,6 +48,7 @@ export function TeamCelebrationSettings() {
         <div className="flex flex-wrap gap-2">
           <GhostButton onClick={() => show("lion")} data-testid="preview-sigma">Preview Sigma (lion emblem)</GhostButton>
           <GhostButton onClick={() => show("panther")} data-testid="preview-panthers">Preview Panthers (panther emblem)</GhostButton>
+          <GhostButton onClick={() => show("wolf")} data-testid="preview-alpha">Preview Alpha (wolf emblem)</GhostButton>
           <GhostButton onClick={() => show("crest")} data-testid="preview-generic">Preview other team (crest)</GhostButton>
         </div>
       </div>

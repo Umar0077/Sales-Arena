@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { sse } from "./cub-helpers";
-import { TWO, MONTH, standings, display as setupDisplay, errorsOf, openTeams, type Figs } from "./teams-ui-helpers";
+import { TWO, MONTH, standings, displayWithSummary as display, errorsOf, openTeams, type Figs } from "./teams-ui-helpers";
 
 /**
  * Teams Arena UI (redesign), run WITHOUT a database: playwright.ui.config.ts. The settings, team standings, cub
@@ -8,17 +8,6 @@ import { TWO, MONTH, standings, display as setupDisplay, errorsOf, openTeams, ty
  * animations, popups and the Arena Cub are the real application. Nothing is written anywhere.
  */
 test.describe.configure({ timeout: 180_000 });
-
-// LiveDataGate waits for the initial sales summary before it mounts the Teams screen.
-async function display(...args: Parameters<typeof setupDisplay>) {
-  const [page] = args;
-  const data = { range: { from: null, to: null }, submitted: 0, validated: 0, rawValidated: 0, closeRate: 0,
-    returned: 0, rejected: 0, activeClosers: 0, premium: { total: 0, average: 0 } };
-  await page.route("**/api/arena/summary**", (r) => r.fulfill({ json: { ok: true, mode: "production", data } }));
-  await page.route("**/api/arena/closers**", (r) => r.fulfill({ json: { ok: true, closers: [] } }));
-  await page.route("**/api/arena/recent-sales**", (r) => r.fulfill({ json: { ok: true, sales: [] } }));
-  return setupDisplay(...args);
-}
 
 test("new official crests: the transparent artwork loads crisply on its lit plate, in every card", async ({ page }) => {
   const errors = errorsOf(page);

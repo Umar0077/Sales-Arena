@@ -10,7 +10,7 @@ import { playTeamStingerWithCompletion } from "@/frontend/audio/team-stingers";
 import { announceSaleVoice, cancelVoiceAnnouncement } from "@/frontend/audio/voice-announcer";
 import { saleCelebrationDurationMs } from "@/frontend/features/celebrations/tiers";
 import { useSettingsStore } from "@/frontend/stores/settings-store";
-import { themeFor, type SaleTeamInfo } from "@/shared/teams/celebration";
+import { headlineFor, themeFor, type CelebrationTheme, type SaleTeamInfo } from "@/shared/teams/celebration";
 import type { CelebrationEvent } from "@/shared/types";
 import { 
   Sparkles, 
@@ -66,7 +66,7 @@ export function AgentEmojiSettings() {
 
   // Preview state
   const [previewMode, setPreviewMode] = useState<"daily" | "weekly" | "monthly" | "teams">("daily");
-  const [teamOverride, setTeamOverride] = useState<"" | "lion" | "panther" | "crest">("");
+  const [teamOverride, setTeamOverride] = useState<"" | CelebrationTheme>("");
   const [previewSound, setPreviewSound] = useState(false);
   const [activePreview, setActivePreview] = useState<CelebrationEvent | null>(null);
 
@@ -182,6 +182,15 @@ export function AgentEmojiSettings() {
     reader.readAsDataURL(file);
   }
 
+  const teamPreviewItem = previewItem(teamOverride || "crest");
+  if (!teamOverride && selectedAgent?.team) {
+    teamPreviewItem.team = selectedAgent.team;
+  }
+  if (activePreview) {
+    teamPreviewItem.event = activePreview;
+  }
+  const teamHeadline = headlineFor(teamPreviewItem.team.name);
+
   function startPreview() {
     if (!selectedAgent) return;
 
@@ -195,8 +204,7 @@ export function AgentEmojiSettings() {
       headline = "NEW SALE APPROVED!";
       subline = `${selectedAgent.name} · Another sale secured!`;
     } else if (previewMode === "teams") {
-      const teamName = teamOverride === "lion" ? "TEAM SIGMA" : teamOverride === "panther" ? "TEAM PANTHERS" : (selectedAgent.team?.name?.toUpperCase() ?? "TEAM");
-      headline = `${teamName} GOT A SALE!`;
+      headline = teamHeadline;
       subline = "Made it happen!";
     }
 
@@ -242,14 +250,6 @@ export function AgentEmojiSettings() {
         })
         .catch(() => undefined);
     }
-  }
-
-  const teamPreviewItem = previewItem(teamOverride || "crest");
-  if (!teamOverride && selectedAgent?.team) {
-    teamPreviewItem.team = selectedAgent.team;
-  }
-  if (activePreview) {
-    teamPreviewItem.event = activePreview;
   }
 
   const filteredAgents = agents.filter((a) =>
@@ -500,6 +500,7 @@ export function AgentEmojiSettings() {
                       <option value="">Actual Team ({selectedAgent.team?.name ?? "Fallback Crest"})</option>
                       <option value="lion">Team Sigma (Lion Theme)</option>
                       <option value="panther">Team Panthers (Panther Theme)</option>
+                      <option value="wolf">Team Alpha (Wolf Theme)</option>
                       <option value="crest">Generic Team (Crest Theme)</option>
                     </select>
                   </div>

@@ -3,11 +3,13 @@ import { MASCOT_THEMES, celebrationMs, headlineFor, parseSaleTeam, routeSale, th
 import { useTeamCelebrationStore, TEAM_QUEUE_MAX } from "@/frontend/stores/team-celebration-store";
 import { routeTeamSale } from "@/frontend/components/arena/ArenaEventBridge";
 import { playTeamStinger, stingerFor } from "@/frontend/audio/team-stingers";
-import { TEAM_STINGERS } from "@/frontend/audio/synth";
+import { CHRISTMAS_TEAM_STINGERS, TEAM_STINGERS } from "@/frontend/audio/synth";
+import { previewItem } from "@/frontend/components/arena/teams/TeamSaleCelebration";
 import type { CelebrationEvent } from "@/shared/types";
 
 const SIGMA: SaleTeamInfo = { id: "team_sigma", slug: "sigma", name: "Team Sigma", active: true, logoUrl: "/teams/team-sigma.webp", color: "#8B5CF6", accentSecondary: null, businessDate: "2026-11-05" };
 const PANTHERS: SaleTeamInfo = { ...SIGMA, id: "team_panthers", slug: "panthers", name: "Team Panthers", logoUrl: "/teams/team-panthers.webp" };
+const ALPHA: SaleTeamInfo = { ...SIGMA, id: "team_alpha", slug: "alpha", name: "Team Alpha", logoUrl: "/teams/team-alpha.webp" };
 const NOVA: SaleTeamInfo = { ...SIGMA, id: "team_nova", slug: "nova", name: "Team Nova", logoUrl: null };
 
 const sale = (caseId: string, saleTeam?: SaleTeamInfo | null): CelebrationEvent => ({
@@ -55,11 +57,20 @@ describe("themes, headline, payload parsing", () => {
     expect(themeFor(SIGMA)).toBe("lion");
     expect(themeFor(PANTHERS)).toBe("panther");
     expect(themeFor(NOVA)).toBe("crest");
-    expect(themeFor({ slug: "alpha" })).toBe("crest");
+    expect(themeFor(ALPHA)).toBe("wolf");
+    expect(themeFor({ slug: "alpha-2" })).toBe("crest");
     expect(Object.isFrozen(MASCOT_THEMES)).toBe(true);
     // A renamed Sigma keeps its lion (slug), a team NAMED "Sigma" with another slug does not get it.
     expect(themeFor({ ...SIGMA, name: "Sigma Lions" } as SaleTeamInfo)).toBe("lion");
     expect(themeFor({ slug: "sigma-2" })).toBe("crest");
+  });
+  it("Alpha preview uses the official wolf and crest regardless of live team status", () => {
+    const item = previewItem("wolf");
+    expect(item).toMatchObject({ preview: true, event: { preview: true }, team: { slug: ALPHA.slug, logoUrl: ALPHA.logoUrl, name: ALPHA.name } });
+    expect(themeFor(item.team)).toBe("wolf");
+    expect(headlineFor(item.team.name)).toBe("TEAM ALPHA GOT A SALE!");
+    expect(routeSale(sale("1", ALPHA), on).reason).toBe("team-not-competing");
+    expect(routeSale(sale("1", { ...ALPHA, active: false }), on).reason).toBe("team-inactive");
   });
   it("headline uses the actual team name", () => {
     expect(headlineFor("Team Sigma")).toBe("TEAM SIGMA GOT A SALE!");
@@ -171,11 +182,13 @@ describe("stingers", () => {
   it("one original stinger per theme, short", () => {
     expect(stingerFor("lion")).toBe("royal");
     expect(stingerFor("panther")).toBe("electric");
+    expect(stingerFor("wolf")).toBe("howl");
     expect(stingerFor("crest")).toBe("neutral");
-    for (const k of ["royal", "electric", "neutral"] as const) {
-      const data = TEAM_STINGERS[k]();
+    for (const data of [TEAM_STINGERS.royal(), TEAM_STINGERS.electric(), TEAM_STINGERS.neutral(), TEAM_STINGERS.howl(), CHRISTMAS_TEAM_STINGERS.howl()]) {
       expect(data.length / 44100).toBeLessThanOrEqual(2.5);
-      expect(Math.max(...Array.from(data, Math.abs))).toBeLessThanOrEqual(1);
+      const peak = data.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
+      expect(peak).toBeGreaterThan(0);
+      expect(peak).toBeLessThanOrEqual(1);
     }
   });
   it("respects the master sound switch, the Sale category and the Teams stinger switch", () => {

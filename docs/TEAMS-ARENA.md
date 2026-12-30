@@ -25,10 +25,10 @@ members never appear in the live competition or in the overall Top Performers.
 ## Team sale celebrations (Teams Arena only)
 
 On a display showing **Teams Arena**, a validated sale of a competing team plays that team's celebration
-**instead of** the standard sale card: "TEAM SIGMA GOT A SALE!" with the Owner's lion emblem, "TEAM PANTHERS GOT A
-SALE!" with the Owner's panther emblem, and, for any other team (including teams created later), "{TEAM NAME} GOT A
-SALE!" with its own crest (initials when it has no logo). Always with the real closer's name; the team's validated
-total is added only once the standings have refreshed past the figure at arrival (never guessed).
+instead of the standard sale card. Sigma gets a lion, Panthers a panther and Alpha a wolf. Each has its own
+sound and shows its official crest. Other teams use their own crest or initials. The announcement uses the
+current team name and the real closer's name. The team's validated total appears only after the standings
+refresh past the figure at arrival.
 
 | Screen on this display | What a validated sale shows |
 | --- | --- |
@@ -60,15 +60,13 @@ while a bonus is queued or open (it follows after), a celebration already on scr
 overlap and the bonus stays the agent's individual award (the celebration shows no money). Leaving Teams Arena
 hands any waiting celebration back to the standard sale card.
 
-**Artwork**: `public/teams/celebrations/sigma-lion-emblem.webp` and `panthers-panther-emblem.webp`, converted
-(2× high-quality resample to 1332 × 750, lossless WebP) from the Owner's transparent line-art PNGs (kept in
-`assets/teams/originals/` as `Sigma Lion Emblem (transparent).png` / `Panthers Panther Emblem (transparent).png`);
-the artwork is not edited. It is shown whole (contain, centred, never stretched) on a backlight (warm ivory-gold
-for Sigma, cool ice for Panthers) so the black linework reads clearly on the dark arena. To change an emblem,
-replace the WebP at the same path. Motion is layered (3D-style entrance, parallax, light pass, glowing edge).
+The transparent source PNGs are kept in `assets/teams/originals/`. The lossless WebP files in
+`public/teams/celebrations/` are `sigma-lion-emblem.webp` and `panthers-panther-emblem.webp` (1332 × 750),
+and `alpha-wolf-emblem.webp` (1650 × 953). Each emblem fits whole on a backlit plate. Sigma uses ivory-gold,
+Panthers cool ice and Alpha arctic blue. They share the same entrance, parallax, light pass and glowing edge.
 
 **Admin → Celebrations → Teams Arena sale celebrations**: on / off, sounds on / off (also follows the master
-sound, volume and the Sale category), Full / Lite, and Sigma / Panthers / other-team previews that run only on the
+sound, volume and the Sale category), Full / Lite, and Sigma / Panthers / Alpha / other-team previews that run only on the
 Admin's own screen (no request, no sale, no award, nothing sent to displays).
 
 ## Owner: switch to Panthers vs Sigma (archive Team Alpha) and reorganise members

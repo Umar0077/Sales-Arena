@@ -471,10 +471,11 @@ button, input, select, textarea { font-family: inherit; }
 .tc-emblem-img { width: 100%; height: 100%; object-fit: contain; object-position: center; display: block; }
 /* The emblems are transparent PNGs (black linework). A soft backlight behind them, brightest behind the head and
    fading toward the plate edge, shows them crisp and clear on the dark arena: warm ivory-gold for Sigma, cool ice
-   for Panthers. The artwork itself is shown as is (no filter), fitted whole (contain), never stretched or cropped. */
+   for Panthers and arctic blue for Alpha. The artwork is fitted whole, without a filter, stretching or cropping. */
 .tc-emblem-backlight { position: absolute; inset: 0; }
 .tc-theme-lion .tc-emblem-backlight { background: radial-gradient(ellipse 88% 96% at 56% 48%, #FFFBF1 0%, #FBEED0 40%, #ECCF92 66%, #9A7640 88%, #2C2242 100%); }
 .tc-theme-panther .tc-emblem-backlight { background: radial-gradient(ellipse 88% 96% at 56% 48%, #FAFDFF 0%, #E4F4FF 40%, #AECDF3 66%, #4D68AA 88%, #18214A 100%); }
+.tc-theme-wolf .tc-emblem-backlight { background: radial-gradient(ellipse 78% 92% at 50% 46%, #F8FEFF 0%, #CCF7FF 41%, #6DCEFF 68%, #2872CE 88%, #102B63 100%); }
 /* soft inner vignette: the backlight melts into the plate edge */
 .tc-emblem-plate::after {
   content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
