@@ -80,7 +80,8 @@ export interface AwardRow {
 }
 
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
-function map(r: Record<string, unknown>): AwardRow {
+/** Shared award snapshot fields. Reports retain PostgreSQL decimals for the monetary fields. */
+export function awardRecordFields(r: Record<string, unknown>) {
   const status = r.status as AwardStatus;
   return {
     id: String(r.id),
@@ -95,7 +96,6 @@ function map(r: Record<string, unknown>): AwardRow {
     n: Number(r.n),
     validatedAtAward: Number(r.validated_at_award),
     salesRequired: Number(r.sales_required),
-    amount: Number(r.amount),
     currency: String(r.currency ?? "Rs."),
     prizeLabel: String(r.prize_label ?? ""),
     status,
@@ -117,13 +117,20 @@ function map(r: Record<string, unknown>): AwardRow {
     supersededByName: (r.superseded_by_name as string) ?? null,
     supersededAt: iso(r.superseded_at),
     supersedesId: (r.supersedes_id as string) ?? null,
+  };
+}
+
+function map(r: Record<string, unknown>): AwardRow {
+  return {
+    ...awardRecordFields(r),
+    amount: Number(r.amount),
     previousAmount: Number(r.previous_amount ?? 0),
     incrementAmount: Number(r.increment_amount ?? r.amount),
     payableAmount: Number(r.payable_amount ?? r.amount),
   };
 }
 
-const SELECT = `SELECT a.*, u.email AS changed_by_email, ru.email AS recovered_by_email, sb.program_name AS superseded_by_name
+export const AWARD_SELECT = `SELECT a.*, u.email AS changed_by_email, ru.email AS recovered_by_email, sb.program_name AS superseded_by_name
   FROM bonus_awards a
   LEFT JOIN admin_users u ON u.id = a.status_changed_by
   LEFT JOIN admin_users ru ON ru.id = a.recovered_by
@@ -160,7 +167,7 @@ export async function listAwards(
   if (f.audience === "senior") where.push("a.reward_group NOT LIKE 'junior%'");
   const w = where.length ? `WHERE ${where.join(" AND ")}` : "";
   const limit = Math.min(500, Math.max(1, f.limit ?? 200));
-  const { rows } = await db.query(`${SELECT} ${w} ORDER BY a.created_at DESC, a.id LIMIT ${limit}`, params);
+  const { rows } = await db.query(`${AWARD_SELECT} ${w} ORDER BY a.created_at DESC, a.id LIMIT ${limit}`, params);
   const t = (
     await db.query(
       `SELECT COUNT(*)::int AS count,
@@ -206,7 +213,7 @@ export async function setAwardStatus(
       ip: actor.ip,
       userAgent: actor.userAgent,
     });
-    row = map((await client.query(`${SELECT} WHERE a.id = $1`, [id])).rows[0]);
+    row = map((await client.query(`${AWARD_SELECT} WHERE a.id = $1`, [id])).rows[0]);
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});

@@ -204,7 +204,7 @@ test("Admin: background checks refresh Award History and keep an unsaved program
   const programLoads: number[] = [];
   page.on("request", (q) => {
     const u = new URL(q.url());
-    if (q.method() === "GET" && u.pathname === "/api/admin/awards") awardLoads.push(Date.now());
+    if (q.method() === "GET" && u.pathname === "/api/admin/awards/report") awardLoads.push(Date.now());
     if (q.method() === "GET" && u.pathname === "/api/admin/programs") programLoads.push(Date.now());
   });
   await page.goto(`${baseURL}/admin/programs`);
