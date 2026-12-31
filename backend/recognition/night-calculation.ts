@@ -8,9 +8,10 @@ import { getSafeQuoteClient } from "../safequote/client";
 import { RECENT_SALES_LIMIT } from "../sales/sync";
 import { artworkBounds, type HeroInspection } from "./hero-calculation";
 
+interface SourceTotals { validated: number; actualValidated?: number | null }
 export interface NightSourceData {
-  summary: { range: { from?: string | null; to?: string | null }; validated: number };
-  closers: Array<{ userCode: string; name: string; validated: number }>;
+  summary: SourceTotals & { range: { from?: string | null; to?: string | null } };
+  closers: Array<SourceTotals & { userCode: string; name: string }>;
   sales: Array<{ caseId: string; closer: string | { userCode?: string; code?: string; name?: string }; validatedAt: string; carrier: string }>;
 }
 export type NightSource = (from: string, to: string) => Promise<NightSourceData>;
@@ -53,18 +54,31 @@ function explicitCode(closer: NightSourceData["sales"][number]["closer"]): strin
 }
 
 export interface ReconciledSource { identities: Map<string, NightSourceData["closers"][number]>; all: Map<string,{code:string;time:number;credit:number}> }
+
+// Coverage is measured in distinct cases, never in credits. Only the old contract
+// (no actualValidated field anywhere) used validated for integer counts.
+function transactionCount(row: SourceTotals, legacy: boolean, error: string): number {
+  const count = legacy ? row.validated : row.actualValidated;
+  if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) throw new Error(error);
+  return count;
+}
+
 /** Pure reconciliation of SafeQuote aggregates against the timestamped listing. Throws fail-closed "Source ..." errors. */
 export function reconcileNightSource(source: NightSourceData, from: string, to: string, sourceTimezone: string): ReconciledSource {
   const identities=new Map<string,NightSourceData["closers"][number]>();
     if(source.summary.range.from!==from || source.summary.range.to!==to)throw new Error("Source did not confirm requested calendar coverage");
-    if(!Number.isSafeInteger(source.summary.validated)||source.summary.validated<0)throw new Error("Invalid source validated total");
+    const legacy = source.summary.actualValidated === undefined && source.closers.every(c => c.actualValidated === undefined);
+    const total = transactionCount(source.summary, legacy, "Invalid source validated total");
+    const closerCounts = new Map<string, number>();
     const perDayCount=new Map<string,number>();
     for(const sale of source.sales){const t=Date.parse(sale.validatedAt);if(Number.isFinite(t)){const day=localDateTime(new Date(t),sourceTimezone).date;perDayCount.set(day,(perDayCount.get(day)??0)+1);}}
     for(const [day,n] of perDayCount)if(n>=RECENT_SALES_LIMIT)throw new Error(`Source listing for ${day} reached its cap; exact coverage is unverified`);
     for(const c of source.closers){
       const code=c.userCode.trim().toUpperCase();
-      if(!code||!Number.isSafeInteger(c.validated)||c.validated<0)throw new Error("Invalid source identity or validated total");
-      if(identities.has(code)&&identities.get(code)!.validated!==c.validated)throw new Error("Conflicting source identity totals");
+      if(!code)throw new Error("Invalid source identity or validated total");
+      const count = transactionCount(c, legacy, "Invalid source identity or validated total");
+      if(identities.has(code)&&(identities.get(code)!.validated!==c.validated || closerCounts.get(code)!==count))throw new Error("Conflicting source identity totals");
+      closerCounts.set(code,count);
       identities.set(code,c);
     }
     const all=new Map<string,{code:string;time:number;credit:number}>();
@@ -79,11 +93,11 @@ export function reconcileNightSource(source: NightSourceData, from: string, to: 
     }
     // Aggregates are submission-cohort; the listing is validation-time. Over the widened window the listing may exceed the
     // aggregate (sales submitted before the window) but must never have FEWER records: that means missing sales.
-    if(all.size<source.summary.validated)throw new Error("Source listing is incomplete or inconsistent with validated summary");
-    if(all.size-source.summary.validated>SOURCE_MAX_UNEXPLAINED_SURPLUS)throw new Error("Source listing exceeds validated summary by more than the cohort-lag tolerance");
+    if(all.size<total)throw new Error("Source listing is incomplete or inconsistent with validated summary");
+    if(all.size-total>SOURCE_MAX_UNEXPLAINED_SURPLUS)throw new Error("Source listing exceeds validated summary by more than the cohort-lag tolerance");
     const listed=new Map<string,number>();
     for(const s of all.values())listed.set(s.code,(listed.get(s.code)??0)+1);
-    for(const [code,c] of identities){const n=listed.get(code)??0;if(n<c.validated||n-c.validated>SOURCE_MAX_UNEXPLAINED_SURPLUS)throw new Error("Source closer totals disagree with timestamped listing");}
+    for(const [code,count] of closerCounts){const n=listed.get(code)??0;if(n<count||n-count>SOURCE_MAX_UNEXPLAINED_SURPLUS)throw new Error("Source closer totals disagree with timestamped listing");}
   return {identities,all};
 }
 
@@ -102,7 +116,7 @@ export async function inspectNightSession(pool: Pool, date: string, config: Hero
   const registered = new Map<string, typeof registrations>();
   for(const a of registrations){const code=a.user_code.trim().toUpperCase();registered.set(code,[...registered.get(code)??[],a]);}
   const excluded: HeroInspection["excluded"] = [], errors:string[] = [];
-  const identities = new Map<string,NightSourceData["closers"][number]>();
+  let identities: ReconciledSource["identities"] | null = null;
   const sourceCases = new Map<string,{code:string;time:number;credit:number}>();
   let fetchedAt:string|null=null, sourceError:string|null=null, sourceCount:number|null=null;
   const sourceTimezone=calendarFrom(settings).timezone;
@@ -114,11 +128,14 @@ export async function inspectNightSession(pool: Pool, date: string, config: Hero
     const source=await (opts.source??fetchNightSource)(from,to);
     if(performance.now()-begun>30_000)throw new Error("Source verification exceeded freshness budget");
     const reconciled=reconcileNightSource(source,from,to,sourceTimezone);
-    for(const [k,v] of reconciled.identities)identities.set(k,v);
-    const all=reconciled.all;
-    for(const [id,s] of all){
+    identities = reconciled.identities;
+    const start = Date.parse(session.start);
+    // Earlier cohorts establish coverage only. A former closer in the lookback
+    // must not disqualify unrelated agents in the selected validation interval.
+    for(const [id,s] of reconciled.all){
+      if(s.time < start || s.time >= asOf.getTime()) continue;
       if(!identities.has(s.code))throw new Error("Source sale is missing a verified closer identity");
-      if(s.time>=Date.parse(session.start)&&s.time<asOf.getTime())sourceCases.set(id,s);
+      sourceCases.set(id,s);
     }
     sourceCount=sourceCases.size;
     if(raw.length!==sourceCases.size)errors.push("Session validations are not synchronized between PostgreSQL and the complete source listing");
@@ -133,6 +150,7 @@ export async function inspectNightSession(pool: Pool, date: string, config: Hero
     let reason:string|null=null,blocking=true;
     if(agents.length!==1){reason="Missing or ambiguous registered user_code";missing.push(code);}
     else if(!matchesLeaderboardCampaign(campaignId,SAFEQUOTE_CAMPAIGN.id)){reason="Outside selected leaderboard campaign";blocking=false;}
+    else if(!identities)continue; // Source verification failed. No per-agent identity verdict is available.
     else if(!identities.has(code)){reason="Missing verified SafeQuote identity";unmatched.push(code);}
     if(reason){excluded.push({userCode:code,validated:t.validated,reason,blocking});if(blocking)errors.push(`${code}: ${reason}`);continue;}
     const a=agents[0];candidates.push({agentId:a.id,userCode:code,name:a.name,submitted:null,...t,emojiUrl:a.asset_id?`/api/arena/agent-emojis/${a.asset_id}`:null,bounds:null});
@@ -142,7 +160,7 @@ export async function inspectNightSession(pool: Pool, date: string, config: Hero
   if(winner?.emojiUrl){const asset=(await db.query("SELECT content FROM agent_emoji_assets WHERE id=$1",[winner.emojiUrl.split('/').pop()])).rows[0];if(asset)winner.bounds=await artworkBounds(asset.content).catch(()=>null);}
   return {
     campaign:{selectedId:campaignId,selectedName:campaignName??(campaignId===SAFEQUOTE_CAMPAIGN.id?SAFEQUOTE_CAMPAIGN.name:"Unknown campaign"),sourceId:SAFEQUOTE_CAMPAIGN.id,sourceName:SAFEQUOTE_CAMPAIGN.name,eligible:matchesLeaderboardCampaign(campaignId,SAFEQUOTE_CAMPAIGN.id),rule:"Verified FE source campaign; registration identity required."},
-    agentMappings:[...totals.keys()].map(userCode=>({userCode,registeredCampaignId:registered.get(userCode)?.[0]?.campaign_id??null,sourceCampaignId:SAFEQUOTE_CAMPAIGN.id,sourceMatched:identities.has(userCode)})),
+    agentMappings:[...totals.keys()].map(userCode=>({userCode,registeredCampaignId:registered.get(userCode)?.[0]?.campaign_id??null,sourceCampaignId:SAFEQUOTE_CAMPAIGN.id,sourceMatched:identities?.has(userCode)??false})),
     snapshot:{periodKind:"night-session",date,timezone:session.timezone,start:session.start,end:session.end,calculatedAt:new Date(now.getTime()+performance.now()-calculationStarted).toISOString(),candidates,winner,tieBreak:"Approved fallback: exact weighted validated credits descending, normalized user_code ascending. Session submissions unavailable; calendar submissions are not used.",freshness:{upstreamFetchedAt:fetchedAt??"",lastStoredSale:raw.reduce((last:string|null,r)=>!last||new Date(r.created_at).toISOString()>last?new Date(r.created_at).toISOString():last,null)}},
     outcome:errors.length?"blocked":winner?"winner":raw.length?"excluded":"empty",error:errors.length?[...new Set(errors)].join("; "):null,
     localValidated:raw.length,upstreamSubmitted:null,upstreamValidated:sourceCount,sourceFetchedAt:fetchedAt,sourceError,unmatchedSafeQuoteCodes:unmatched,missingRegistrations:missing,excluded,

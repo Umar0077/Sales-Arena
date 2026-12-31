@@ -13,7 +13,8 @@ const now = new Date("2026-12-09T00:50:00Z");
 const config = { ...DEFAULT_HERO, enabled: true, scheduleConfirmed: true, enabledAt: "2026-12-08T00:00:00Z" };
 const closers = async () => [{ userCode: "MAN", name: "Mansoor Arshad", submitted: 3 }, { userCode: "ADE", name: "Adeel Afzal", submitted: 1 }, { userCode: "ROG", name: "Roger Robinson", submitted: 1 }];
 const source = async (from:string,to:string) => {
-  const sales = from === "2026-12-08" ? [["1","MAN","Corebridge Financial"],["2","MAN","Corebridge Financial"],["3","MAN","Aetna"],["4","ADE","Aetna"],["5","ROG","Aetna"]].map(([caseId,userCode,carrier])=>({caseId,closer:{userCode},carrier,validatedAt:"2026-12-08T16:00:00Z"})) : [];
+  // The source request includes earlier submission cohorts as well as the validation day.
+  const sales = from <= "2026-12-08" && to >= "2026-12-08" ? [["1","MAN","Corebridge Financial"],["2","MAN","Corebridge Financial"],["3","MAN","Aetna"],["4","ADE","Aetna"],["5","ROG","Aetna"]].map(([caseId,userCode,carrier])=>({caseId,closer:{userCode},carrier,validatedAt:"2026-12-08T16:00:00Z"})) : [];
   return {summary:{range:{from,to},validated:sales.length},sales,closers:(await closers()).map(c=>({...c,validated:sales.filter(s=>s.closer.userCode===c.userCode).length}))};
 };
 const emptySource=async(from:string,to:string)=>({summary:{range:{from,to},validated:0},sales:[],closers:[]});

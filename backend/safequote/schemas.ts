@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+// Preserve SafeQuote's transaction count separately from weighted "validated".
+// Undefined denotes the legacy contract. Malformed counts must never become zero.
+const actualValidated = z.union([z.number(), z.string().regex(/^\d+$/).transform(Number)]).nullable().catch(null).optional();
+
 export const SafeQuoteSummarySchema = z.object({
   range: z
     .object({
@@ -9,6 +13,7 @@ export const SafeQuoteSummarySchema = z.object({
     .default({ from: null, to: null }),
   submitted: z.coerce.number().default(0),
   validated: z.coerce.number().default(0),
+  actualValidated,
   closeRate: z.coerce.number().default(0),
   returned: z.coerce.number().default(0),
   rejected: z.coerce.number().default(0),
@@ -29,6 +34,7 @@ export const SafeQuoteCloserItemSchema = z.object({
   name: z.string().default("Unknown"),
   submitted: z.coerce.number().default(0),
   validated: z.coerce.number().default(0),
+  actualValidated,
   closeRate: z.coerce.number().default(0),
   returned: z.coerce.number().default(0),
   rejected: z.coerce.number().default(0),

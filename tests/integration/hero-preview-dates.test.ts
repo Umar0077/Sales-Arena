@@ -14,6 +14,52 @@ async function sale(id:string,code="FIX-A",carrier="Aetna",timestamp="2026-12-09
 }
 beforeEach(async()=>{await resetDatabase();sales=[];await createAgent("FIX-A");await createAgent("FIX-B");await setSetting("arena.config",{values:{leaderboardCampaignId:"cmp_fe"}});});
 afterAll(closeDbPool);
+it("verifies the Dec 31 session with 72.5 upstream credits, 78 raw validations and an absent lookback-only closer", async () => {
+  await createAgent("FIX-C");
+  const date = "2026-12-31";
+  const live = new Date("2026-12-31T23:13:09+05:00");
+  // 76 earlier validations including six for a closer absent from the current directory.
+  for (let i = 0; i < 76; i++) {
+    await sale("prior-" + i, i < 6 ? "OLD" : "FIX-A", i < 10 ? "Gerber Life" : "Aetna",
+      i < 38 ? "2026-12-24T15:00:00Z" : "2026-12-30T15:00:00Z", false);
+  }
+  await sale("night-a", "FIX-A", "Corebridge Financial", "2026-12-31T13:00:00Z");
+  await sale("night-b", "FIX-B", "Aetna", "2026-12-31T14:00:00Z");
+  await sale("night-c", "FIX-C", "Aetna", "2026-12-31T15:00:00Z");
+  const current: NightSource = async (from, to) => ({
+    summary: { range: { from, to }, validated: 72.5, actualValidated: 78 },
+    closers: [
+      { userCode: "FIX-A", name: "A", validated: 68.5, actualValidated: 71 },
+      { userCode: "FIX-B", name: "B", validated: 1, actualValidated: 1 },
+      { userCode: "FIX-C", name: "C", validated: 1, actualValidated: 1 },
+    ],
+    sales,
+  });
+  const result = await inspectNightSession(pool(), date, DEFAULT_HERO, { source: current, now: live });
+  expect(result).toMatchObject({ outcome: "winner", error: null, localValidated: 3, upstreamValidated: 3, unmatchedSafeQuoteCodes: [] });
+  expect(result.snapshot.candidates.map(a => [a.userCode, a.credited])).toEqual([["FIX-B", 1], ["FIX-C", 1], ["FIX-A", 0.5]]);
+  const cutoff = new Date("2027-01-01T00:50:00Z");
+  expect((await calculateHero(pool(), cutoff, DEFAULT_HERO, { source: current })).winner?.userCode).toBe("FIX-B");
+  // If the missing identity is inside this session, both preview and finalization must block.
+  const missing: NightSource = async (from, to) => {
+    const data = await current(from, to);
+    return { ...data, closers: data.closers.filter(c => c.userCode !== "FIX-B") };
+  };
+  const blocked = await inspectNightSession(pool(), date, DEFAULT_HERO, { source: missing, now: live });
+  expect(blocked).toMatchObject({ outcome: "blocked", unmatchedSafeQuoteCodes: ["FIX-B"], snapshot: { winner: null } });
+  await expect(calculateHero(pool(), cutoff, DEFAULT_HERO, { source: missing })).rejects.toThrow("identity");
+  expect((await pool().query("SELECT * FROM daily_hero_runs")).rowCount).toBe(0);
+});
+
+it("does not diagnose missing agents when the upstream summary itself failed verification", async () => {
+  await sale("bad-summary");
+  const bad: NightSource = async (from, to) => ({
+    ...await source(from, to), summary: { range: { from, to }, validated: 1, actualValidated: null },
+  });
+  const r = await inspectNightSession(pool(), "2026-12-09", DEFAULT_HERO, { source: bad, now });
+  expect(r).toMatchObject({ outcome: "blocked", error: "Invalid source validated total", unmatchedSafeQuoteCodes: [], excluded: [], snapshot: { winner: null } });
+});
+
 it("OFF permits read-only cutoff verification but prevents scheduled source calls, publication and history",async()=>{
   await setSetting(HERO_KEY,DEFAULT_HERO);
   await sale("off-preview");

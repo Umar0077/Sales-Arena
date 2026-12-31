@@ -2,6 +2,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { reconcileNightSource, fetchNightSource, shiftDate, dateRange, SOURCE_COHORT_LOOKBACK_DAYS, type NightSourceData } from "@/backend/recognition/night-calculation";
 import { SafeQuoteClient } from "@/backend/safequote/client";
 import * as clientModule from "@/backend/safequote/client";
+import { SafeQuoteCloserItemSchema, SafeQuoteSummarySchema } from "@/backend/safequote/schemas";
 
 const TZ = "America/New_York";
 const FROM = "2026-12-02", TO = "2026-12-10";
@@ -11,6 +12,30 @@ const closer = (userCode: string, validated: number) => ({ userCode, name: userC
 const src = (sales: Sale[], closers: NightSourceData["closers"], validated: number): NightSourceData => ({ summary: { range: { from: FROM, to: TO }, validated }, closers, sales });
 
 describe("night source reconciliation", () => {
+  it("uses actualValidated for both summary and closer coverage even when validated is a whole number of credits", () => {
+    const sales = Array.from({ length: 12 }, (_, i) => sale("half-" + i, "CLS-1", "2026-12-09T14:00:00Z", "Gerber Life"));
+    const data = {
+      summary: SafeQuoteSummarySchema.parse({ range: { from: FROM, to: TO }, validated: 6, actualValidated: "12" }),
+      closers: [SafeQuoteCloserItemSchema.parse({ ...closer("CLS-1", 6), actualValidated: 12 })],
+      sales,
+    };
+    expect(reconcileNightSource(data, FROM, TO, TZ).all.size).toBe(12);
+    expect(() => reconcileNightSource({ ...data, sales: sales.slice(1) }, FROM, TO, TZ)).toThrow("incomplete");
+    expect(() => reconcileNightSource({ ...data, closers: [{ ...data.closers[0], actualValidated: 13 }] }, FROM, TO, TZ)).toThrow("closer totals disagree");
+  });
+
+  it("blocks malformed, conflicting or partial transaction counts instead of substituting credits", () => {
+    const data = src([sale("a", "CLS-1", "2026-12-10T01:00:00Z")], [{ ...closer("CLS-1", 1), actualValidated: 1 }], 1);
+    for (const actualValidated of [undefined, null, false, "", -1, 0.5, "1.5", "bad"]) {
+      const summary = SafeQuoteSummarySchema.parse({ ...data.summary, actualValidated });
+      expect(() => reconcileNightSource({ ...data, summary }, FROM, TO, TZ)).toThrow("Invalid source validated total");
+    }
+    data.summary.actualValidated = 1;
+    expect(() => reconcileNightSource({ ...data, closers: [closer("CLS-1", 1)] }, FROM, TO, TZ)).toThrow("Invalid source identity");
+    data.closers.push({ ...closer("CLS-1", 1), actualValidated: 2 });
+    expect(() => reconcileNightSource(data, FROM, TO, TZ)).toThrow("Conflicting source identity");
+  });
+
   it("1. accepts matching summary, closers and listing", () => {
     const r = reconcileNightSource(src([sale("a", "CLS-1", "2026-12-10T01:00:00Z"), sale("b", "CLS-2", "2026-12-10T02:00:00Z")], [closer("CLS-1", 1), closer("CLS-2", 1)], 2), FROM, TO, TZ);
     expect(r.all.size).toBe(2);

@@ -12,6 +12,7 @@ const url=process.env.TEST_DATABASE_URL!;
 if(new URL(url).hostname!=='127.0.0.1'||new URL(url).port!=='54339'||new URL(url).pathname!=='/team_targets_test')throw new Error('Isolated DB required');
 const pool=new Pool({connectionString:url});
 type Sale={caseId:string;closer:{userCode:string};carrier:string;validatedAt:string};
+type HeroTestWindow = typeof window & { heroSaleEvents: number; heroAudio: number };
 let sourceSales:Sale[]=[];
 test.beforeAll(async()=>{
   await pool.query('DROP SCHEMA public CASCADE');await pool.query('CREATE SCHEMA public');await runMigrations(pool);
@@ -25,6 +26,14 @@ test.beforeAll(async()=>{
   }
 });
 test.beforeEach(async({page})=>{
+  // The fixture server uses Dec 9, 2026 while PostgreSQL checks expiry against its real clock.
+  // Align only the synthetic owner's session lifetime after authenticating normally.
+  await page.route('**/api/admin/auth/login',async route=>{
+    const response=await route.fetch();
+    if(response.ok())await pool.query(`UPDATE admin_sessions SET expires_at=now()+interval '12 hours', idle_expires_at=now()+interval '2 hours'
+      WHERE admin_id=(SELECT id FROM admin_users WHERE email='hero@example.test') AND idle_expires_at<=now()`);
+    await route.fulfill({response});
+  },{times:1});
   sourceSales=[];await page.request.post('http://127.0.0.1:54340/__fixture',{data:{sales:[]}});
   await pool.query('DELETE FROM daily_hero_acks');await pool.query('DELETE FROM daily_hero_runs');await pool.query('DELETE FROM validated_sales');
   await pool.query("UPDATE admin_settings SET value=$1 WHERE key='recognition.daily_hero'",[JSON.stringify(DEFAULT_HERO)]);
@@ -46,13 +55,14 @@ test('live empty → first sale → overtaking via shared stream/fallback; histo
   test.setTimeout(120000);
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{
-    (window as any).heroSaleEvents=0;
+    const counters = window as HeroTestWindow;
+    counters.heroSaleEvents=0;
     const eventOriginal=EventSource.prototype.addEventListener;
-    EventSource.prototype.addEventListener=function(this:EventSource,type:string,listener:any,options?:any){
-      if(type==='sale.validated'&&typeof listener==='function')return eventOriginal.call(this,type,function(this:EventSource,event:Event){(window as any).heroSaleEvents++;listener.call(this,event);},options);
+    EventSource.prototype.addEventListener=function(this:EventSource,type:string,listener:EventListenerOrEventListenerObject,options?:boolean|AddEventListenerOptions){
+      if(type==='sale.validated'&&typeof listener==='function')return eventOriginal.call(this,type,function(this:EventSource,event:Event){counters.heroSaleEvents++;listener.call(this,event);},options);
       return eventOriginal.call(this,type,listener,options);
     } as typeof eventOriginal;
-    const original=AudioBufferSourceNode.prototype.start;(window as any).heroAudio=0;AudioBufferSourceNode.prototype.start=function(...args:Parameters<typeof original>){(window as any).heroAudio++;return original.apply(this,args);};});
+    const original=AudioBufferSourceNode.prototype.start;counters.heroAudio=0;AudioBufferSourceNode.prototype.start=function(...args:Parameters<typeof original>){counters.heroAudio++;return original.apply(this,args);};});
   await source(page);await login(page);
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   page.on('response',r=>{if(r.status()>=500)errors.push(`HTTP ${r.status()} ${new URL(r.url()).pathname}`);});
@@ -64,17 +74,19 @@ test('live empty → first sale → overtaking via shared stream/fallback; histo
   expect(timing.currentSession.end).toBe('2026-12-10T00:50:00.000Z');
   expect(timing.nextRun).toBe(timing.currentSession.end);expect(timing.config.enabled).toBe(false);
   await expect(section).toContainText('Saved automatic setting: OFF');await expect(section).toContainText('Confirmed official session start: 18:00 Asia/Karachi');await expect(section).toContainText('Official shift end: 06:00 PKT');
+  sourceSales.push({caseId:'outside-only',closer:{userCode:'FORMER'},carrier:'Aetna',validatedAt:'2026-12-03T14:00:00Z'});
   await add(page,'night-a','HERO-MAN','Corebridge Financial');await section.getByRole('button',{name:'Refresh Live Ranking',exact:true}).click();await expect(outcome).toHaveText('Mansoor Arshad');
+  await expect(page.getByTestId('hero-source-totals')).toContainText('1 local validated cases · 1 verified source session validations');
   await expect(section).toContainText('0.5 credits');await expect(section).toContainText('Submitted: Unavailable');
-  await add(page,'night-b','HERO-ADE','Aetna','2026-12-09T14:00:00Z',true);await expect.poll(()=>page.evaluate(()=>(window as any).heroSaleEvents)).toBeGreaterThan(0);await expect(outcome).toHaveText('Adeel Afzal',{timeout:20000});
+  await add(page,'night-b','HERO-ADE','Aetna','2026-12-09T14:00:00Z',true);await expect.poll(()=>page.evaluate(()=>(window as HeroTestWindow).heroSaleEvents)).toBeGreaterThan(0);await expect(outcome).toHaveText('Adeel Afzal',{timeout:20000});
   const result=await(await page.request.get('/api/admin/celebrations/daily-hero')).json();expect(result.calculation.winner).toMatchObject({userCode:'HERO-ADE',credited:1,submitted:null});expect(result.currentSession.start).toBe('2026-12-09T13:00:00.000Z');
   const tvContext=await browser.newContext();await paired(tvContext);const tv=await tvContext.newPage();await arena(tv);
   for(const christmas of[false,true]){
     await page.setViewportSize(christmas?{width:3840,height:2160}:{width:1920,height:1080});
-    const before=await page.evaluate(()=>(window as any).heroAudio);
+    const before=await page.evaluate(()=>(window as HeroTestWindow).heroAudio);
     await section.getByRole('button',{name:christmas?'Preview Christmas':'Preview Normal',exact:true}).click();
     const ceremony=page.getByTestId('daily-hero-ceremony');await expect(ceremony).toBeVisible();expect(await ceremony.boundingBox()).toEqual({x:0,y:0,...page.viewportSize()!});await expect(ceremony.locator('img.hero-emoji')).toBeVisible();await expect(page.getByTestId('hero-submitted')).toHaveText('Unavailable');
-    await expect.poll(()=>page.getByTestId('hero-crown').evaluate(el=>el.getAnimations()[0]?.playState)).toBe('finished');await expect.poll(()=>page.evaluate(()=>(window as any).heroAudio)).toBeGreaterThan(before);
+    await expect.poll(()=>page.getByTestId('hero-crown').evaluate(el=>el.getAnimations()[0]?.playState)).toBe('finished');await expect.poll(()=>page.evaluate(()=>(window as HeroTestWindow).heroAudio)).toBeGreaterThan(before);
     await page.screenshot({path:info.outputPath(christmas?'night-christmas-4k.png':'night-normal-1080p.png')});await expect(tv.getByTestId('daily-hero-ceremony')).toHaveCount(0);await page.getByRole('button',{name:'Close Hero Preview'}).click();
   }
   await add(page,'historical','HERO-MAN','Aetna','2026-12-08T14:00:00Z');
